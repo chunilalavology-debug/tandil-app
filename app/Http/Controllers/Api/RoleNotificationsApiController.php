@@ -22,19 +22,24 @@ class RoleNotificationsApiController extends Controller
         }
 
         $path = $request->path();
-
-        if ($path === 'api/admin/notifications') {
-            return true;
-        }
-
-        if (! str_starts_with($path, 'api/admin/notifications/')) {
+        if ($path !== 'api/admin/notifications' && ! str_starts_with($path, 'api/admin/notifications/')) {
             return false;
         }
 
-        $suffix = substr($path, strlen('api/admin/notifications/'));
+        if (str_starts_with($path, 'api/admin/notifications/')) {
+            $suffix = substr($path, strlen('api/admin/notifications/'));
+            if (str_starts_with($suffix, 'broadcast') || str_starts_with($suffix, 'delivery-stats')) {
+                return false;
+            }
+        }
 
-        return ! str_starts_with($suffix, 'broadcast')
-            && ! str_starts_with($suffix, 'delivery-stats');
+        // Default admin mobile inbox = this admin's notifications only. Cross-user delivery review is opt-in
+        // (avoids showing one broadcast N times — once per recipient row in the database).
+        $scope = strtolower(trim((string) $request->query('scope', '')));
+
+        return in_array($scope, ['all_users', 'statistics', 'delivery'], true)
+            || $request->boolean('statistics')
+            || $request->query('view') === 'statistics';
     }
 
     /**

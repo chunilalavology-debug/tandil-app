@@ -238,10 +238,42 @@ class AdminNotificationBroadcastApiTest extends TestCase
             ->assertStatus(201);
 
         $r = $this->actingAs($this->admin, 'sanctum')
-            ->getJson('/api/admin/notifications?kind=leave&audience_role=technician&per_page=20&q=Only%20broadcast');
+            ->getJson('/api/admin/notifications?scope=all_users&kind=leave&audience_role=technician&per_page=20&q=Only%20broadcast');
 
         $r->assertStatus(200)->assertJsonPath('success', true);
         $this->assertSame(0, (int) $r->json('data.total_count'));
+    }
+
+    public function test_admin_mobile_inbox_shows_only_own_notification_not_every_recipient_copy(): void
+    {
+        if (! Schema::hasTable('admin_notification_broadcasts')) {
+            $this->markTestSkipped('admin_notification_broadcasts migration not applied.');
+        }
+
+        $title = 'Unique inbox dedupe '.uniqid();
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/notifications/broadcast', [
+                'title' => $title,
+                'message' => 'Should appear once in admin personal inbox.',
+                'type' => 'all',
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.total_recipients', 3);
+
+        $personal = $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/notifications?q='.urlencode($title));
+
+        $personal->assertOk()
+            ->assertJsonPath('data.scope', 'self')
+            ->assertJsonPath('data.total_count', 1);
+
+        $global = $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/notifications?scope=all_users&q='.urlencode($title));
+
+        $global->assertOk()
+            ->assertJsonPath('data.scope', 'all_users')
+            ->assertJsonPath('data.total_count', 3);
     }
 
     public function test_broadcast_history_list_requires_admin(): void
