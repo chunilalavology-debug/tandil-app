@@ -82,4 +82,74 @@ class PushDeliveryServiceTest extends TestCase
                 && ($first['channelId'] ?? null) === 'tandil_default';
         });
     }
+
+    public function test_multiple_stale_expo_tokens_only_deliver_one_push(): void
+    {
+        config([
+            'services.expo.enabled' => true,
+            'services.expo.driver' => 'http',
+        ]);
+
+        Http::fake([
+            'https://exp.host/*' => Http::response(['data' => [['status' => 'ok']]], 200),
+        ]);
+
+        $user = User::factory()->create(['role' => 'client']);
+        DevicePushToken::create([
+            'user_id' => $user->id,
+            'token' => 'ExponentPushToken[stale-client-broadcast-dup-a]',
+            'platform' => 'android',
+            'last_used_at' => now()->subDay(),
+        ]);
+        DevicePushToken::create([
+            'user_id' => $user->id,
+            'token' => 'ExponentPushToken[stale-client-broadcast-dup-b]',
+            'platform' => 'android',
+            'last_used_at' => now(),
+        ]);
+
+        app(PushDeliveryService::class)->sendToUser($user, 'Broadcast', 'Once only', ['type' => 'admin_notification']);
+
+        Http::assertSentCount(1);
+        Http::assertSent(function ($request) {
+            $payload = $request->data();
+            $messages = is_array($payload) && array_is_list($payload) ? $payload : [$payload];
+
+            return count($messages) === 1
+                && ($messages[0]['to'] ?? '') === 'ExponentPushToken[stale-client-broadcast-dup-b]';
+        });
+    }
+
+    public function test_expo_token_prevents_duplicate_fcm_delivery_for_same_user(): void
+    {
+        config([
+            'services.expo.enabled' => true,
+            'services.expo.driver' => 'http',
+            'services.fcm.enabled' => true,
+            'services.fcm.driver' => 'legacy',
+            'services.fcm.server_key' => 'test-key',
+        ]);
+
+        Http::fake([
+            'https://exp.host/*' => Http::response(['data' => [['status' => 'ok']]], 200),
+            'https://fcm.googleapis.com/*' => Http::response(['success' => 1], 200),
+        ]);
+
+        $user = User::factory()->create(['role' => 'admin']);
+        DevicePushToken::create([
+            'user_id' => $user->id,
+            'token' => 'ExponentPushToken[admin-expo-primary-tok]',
+            'platform' => 'android',
+        ]);
+        DevicePushToken::create([
+            'user_id' => $user->id,
+            'token' => 'native-fcm-token-abcdefghijklmnopqrstuvwxyz',
+            'platform' => 'android',
+        ]);
+
+        app(PushDeliveryService::class)->sendToUser($user, 'Admin broadcast', 'One push', []);
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'exp.host'));
+    }
 }

@@ -166,4 +166,30 @@ class DevicePushTokenApiTest extends TestCase
             'platform' => 'android',
         ])->assertStatus(401);
     }
+
+    public function test_registering_new_token_prunes_stale_tokens_on_same_platform(): void
+    {
+        $user = User::factory()->create(['role' => 'admin']);
+        $user->assignRole('admin');
+        DevicePushToken::create([
+            'user_id' => $user->id,
+            'token' => 'ExponentPushToken[stale-android-token-old-reg]',
+            'platform' => 'android',
+        ]);
+
+        $bearer = $user->createToken('test')->plainTextToken;
+        $this->postJson('/api/auth/device-token', [
+            'token' => 'ExponentPushToken[fresh-android-token-new-reg]',
+            'platform' => 'android',
+        ], [
+            'Authorization' => 'Bearer '.$bearer,
+            'Accept' => 'application/json',
+        ])->assertOk();
+
+        $this->assertDatabaseCount('device_push_tokens', 1);
+        $this->assertDatabaseHas('device_push_tokens', [
+            'user_id' => $user->id,
+            'token' => 'ExponentPushToken[fresh-android-token-new-reg]',
+        ]);
+    }
 }

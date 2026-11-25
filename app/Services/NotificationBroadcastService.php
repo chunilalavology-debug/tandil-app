@@ -24,7 +24,7 @@ class NotificationBroadcastService
      */
     public static function send(?User $admin, array $data): AdminNotificationBroadcast
     {
-        $users = self::resolveRecipients($data);
+        $users = self::resolveRecipients($data)->unique('id')->values();
         $messagesByRole = self::normalizeMessagesByRole($data['messages_by_role'] ?? []);
 
         $broadcast = AdminNotificationBroadcast::create([

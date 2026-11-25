@@ -22,7 +22,7 @@ final class DevicePushTokenPersistence
 
         DevicePushToken::query()->where('token', $token)->where('user_id', '!=', $user->id)->delete();
 
-        return DevicePushToken::query()->updateOrCreate(
+        $record = DevicePushToken::query()->updateOrCreate(
             ['token' => $token],
             [
                 'user_id' => $user->id,
@@ -33,6 +33,28 @@ final class DevicePushTokenPersistence
                 'last_used_at' => now(),
             ]
         );
+
+        self::pruneStaleTokensForUser($user->id, $record);
+
+        return $record;
+    }
+
+  /**
+     * Keep one active token per physical device / platform so broadcasts do not fan out N times.
+     */
+    private static function pruneStaleTokensForUser(int $userId, DevicePushToken $current): void
+    {
+        $query = DevicePushToken::query()
+            ->where('user_id', $userId)
+            ->where('id', '!=', $current->id);
+
+        if (filled($current->device_id)) {
+            $query->where('device_id', $current->device_id)->delete();
+
+            return;
+        }
+
+        $query->where('platform', $current->platform)->delete();
     }
 
     /**

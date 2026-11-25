@@ -5,6 +5,7 @@ namespace App\Services\Push;
 use App\Models\DevicePushToken;
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Support\Collection;
 
 /**
  * Routes each device to the provider that can wake it:
@@ -29,7 +30,7 @@ class PushDeliveryService
             return;
         }
 
-        $tokens = DevicePushToken::query()->where('user_id', $user->id)->get();
+        $tokens = $this->tokensForSingleDelivery($user);
         if ($tokens->isEmpty()) {
             return;
         }
@@ -52,6 +53,9 @@ class PushDeliveryService
 
         if ($expo !== [] && $this->expo->isEnabled()) {
             $this->expo->sendToTokens($expo, $title, $body, $data);
+
+            // Expo apps (ExponentPushToken) already receive via exp.host — skip parallel FCM/APNs for the same alert.
+            return;
         }
 
         if ($apns !== []) {
@@ -61,6 +65,61 @@ class PushDeliveryService
         if ($other !== [] && $this->fcm->isEnabled()) {
             $this->fcm->sendToTokens($other, $title, $body, $data);
         }
+    }
+
+    /**
+     * @return Collection<int, DevicePushToken>
+     */
+    private function tokensForSingleDelivery(User $user): Collection
+    {
+        $rows = DevicePushToken::query()
+            ->where('user_id', $user->id)
+            ->get()
+            ->sort(function (DevicePushToken $a, DevicePushToken $b) {
+                $ta = $a->last_used_at ?? $a->created_at;
+                $tb = $b->last_used_at ?? $b->created_at;
+                if ($ta != $tb) {
+                    return $tb <=> $ta;
+                }
+                $aExpo = ExpoPushService::isExpoToken((string) $a->token);
+                $bExpo = ExpoPushService::isExpoToken((string) $b->token);
+                if ($aExpo !== $bExpo) {
+                    return $aExpo ? -1 : 1;
+                }
+
+                return $b->id <=> $a->id;
+            })
+            ->values();
+
+        if ($rows->count() <= 1) {
+            return $rows;
+        }
+
+        $picked = collect();
+        $seenDevices = [];
+        $seenOrphanPlatform = [];
+
+        foreach ($rows as $row) {
+            $deviceId = is_string($row->device_id) ? trim($row->device_id) : '';
+            if ($deviceId !== '') {
+                if (isset($seenDevices[$deviceId])) {
+                    continue;
+                }
+                $seenDevices[$deviceId] = true;
+                $picked->push($row);
+
+                continue;
+            }
+
+            $platform = strtolower((string) ($row->platform ?: 'unknown'));
+            if (isset($seenOrphanPlatform[$platform])) {
+                continue;
+            }
+            $seenOrphanPlatform[$platform] = true;
+            $picked->push($row);
+        }
+
+        return $picked->values();
     }
 
     private function pushesEnabled(): bool
