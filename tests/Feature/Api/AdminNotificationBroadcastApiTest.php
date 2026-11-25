@@ -273,7 +273,17 @@ class AdminNotificationBroadcastApiTest extends TestCase
 
         $global->assertOk()
             ->assertJsonPath('data.scope', 'all_users')
-            ->assertJsonPath('data.total_count', 3);
+            ->assertJsonPath('data.total_count', 1);
+
+        $stats = $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/notifications?scope=statistics&q='.urlencode($title));
+
+        $stats->assertOk()
+            ->assertJsonPath('data.scope', 'statistics')
+            ->assertJsonPath('data.total_count', 1);
+
+        $first = collect($stats->json('data.notifications.data') ?? [])->first();
+        $this->assertSame(3, $first['data']['meta']['delivery_count'] ?? null);
     }
 
     public function test_broadcast_history_list_requires_admin(): void
