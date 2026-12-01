@@ -1070,6 +1070,9 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin/orders')->group
     Route::post('/bulk-delete', [\App\Http\Controllers\Api\Admin\OrderActionsController::class, 'bulkDelete']);
     Route::post('/{id}/cancel', [\App\Http\Controllers\Api\Admin\OrderActionsController::class, 'cancel']);
     Route::post('/{id}/refund', [\App\Http\Controllers\Api\Admin\OrderActionsController::class, 'refund']);
+    Route::get('/{id}/track', [\App\Http\Controllers\Api\Admin\AdminOrderApiController::class, 'track'])->whereNumber('id');
+    Route::get('/{id}/reports', [\App\Http\Controllers\Api\Admin\AdminOrderApiController::class, 'reports'])->whereNumber('id');
+    Route::get('/{id}', [\App\Http\Controllers\Api\Admin\AdminOrderApiController::class, 'show'])->whereNumber('id');
 });
 
 /*

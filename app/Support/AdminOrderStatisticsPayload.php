@@ -107,6 +107,11 @@ final class AdminOrderStatisticsPayload
             ],
             'created_at' => $order->created_at?->format('c'),
             'updated_at' => $order->updated_at?->format('c'),
+            'actions' => [
+                'overview' => '/api/admin/orders/'.$order->id,
+                'tracking' => '/api/admin/orders/'.$order->id.'/track',
+                'reports' => '/api/admin/orders/'.$order->id.'/reports',
+            ],
         ];
     }
 
