@@ -135,7 +135,7 @@ class AdminAbuDhabiBananaOrderSeeder extends Seeder
             'technician_id' => $technician->id,
             'area_id' => $area->id,
             'scheduled_date' => now()->toDateString(),
-            'scheduled_time' => '09:00 - 11:00',
+            'scheduled_time' => '09:00',
             'duration_minutes' => 120,
             'status' => 'in_progress',
             'accepted_at' => now()->subHours(4),
