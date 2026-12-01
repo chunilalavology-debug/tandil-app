@@ -6,6 +6,7 @@ use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Support\AdminOrderReportMutationService;
+use App\Support\AdminOrderRouteResolver;
 use App\Support\AdminOrderTrackingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,11 +18,16 @@ class AdminOrderReportActionsController extends Controller
         private readonly AdminOrderTrackingService $tracking
     ) {}
 
-    public function updateStatus(Request $request, int $id): JsonResponse
+    private function resolveOrder(string $id): ?Order
     {
-        $order = Order::query()->find($id);
+        return AdminOrderRouteResolver::find($id);
+    }
+
+    public function updateStatus(Request $request, string $id): JsonResponse
+    {
+        $order = $this->resolveOrder($id);
         if ($order === null) {
-            return ApiResponse::error('Order not found.', 404);
+            return ApiResponse::error(AdminOrderRouteResolver::notFoundMessage(), 404);
         }
 
         $order = $this->mutations->updateOrderStatus($order, $request->all());
@@ -33,11 +39,11 @@ class AdminOrderReportActionsController extends Controller
         ]);
     }
 
-    public function updateTechnicianReport(Request $request, int $id): JsonResponse
+    public function updateTechnicianReport(Request $request, string $id): JsonResponse
     {
-        $order = Order::query()->find($id);
+        $order = $this->resolveOrder($id);
         if ($order === null) {
-            return ApiResponse::error('Order not found.', 404);
+            return ApiResponse::error(AdminOrderRouteResolver::notFoundMessage(), 404);
         }
 
         $report = $this->mutations->updateTechnicianReport($order, $request->all(), $request->user());
@@ -48,11 +54,11 @@ class AdminOrderReportActionsController extends Controller
         ]);
     }
 
-    public function updateSupervisorReport(Request $request, int $id): JsonResponse
+    public function updateSupervisorReport(Request $request, string $id): JsonResponse
     {
-        $order = Order::query()->find($id);
+        $order = $this->resolveOrder($id);
         if ($order === null) {
-            return ApiResponse::error('Order not found.', 404);
+            return ApiResponse::error(AdminOrderRouteResolver::notFoundMessage(), 404);
         }
 
         $report = $this->mutations->updateSupervisorReport($order, $request->all(), $request->user(), false);
@@ -64,11 +70,11 @@ class AdminOrderReportActionsController extends Controller
         ]);
     }
 
-    public function sendReportToClient(Request $request, int $id): JsonResponse
+    public function sendReportToClient(Request $request, string $id): JsonResponse
     {
-        $order = Order::query()->find($id);
+        $order = $this->resolveOrder($id);
         if ($order === null) {
-            return ApiResponse::error('Order not found.', 404);
+            return ApiResponse::error(AdminOrderRouteResolver::notFoundMessage(), 404);
         }
 
         $report = $this->mutations->updateSupervisorReport($order, $request->all(), $request->user(), true);

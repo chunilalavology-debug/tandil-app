@@ -107,5 +107,10 @@ class AdminOrderTrackingApiTest extends TestCase
         $stats->assertOk();
         $row = collect($stats->json('data.total_orders.orders'))->firstWhere('id', $order->id);
         $this->assertSame('/api/admin/orders/'.$order->id.'/track', $row['actions']['tracking'] ?? null);
+
+        $publicRef = $order->publicOrderNumber();
+        $this->getJson('/api/admin/orders/'.$publicRef.'/track', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.order_id', $order->id);
     }
 }
