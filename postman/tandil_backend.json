@@ -1,10 +1,10 @@
 {
     "info": {
-        "name": "Tandil Backend v6.3.4",
-        "description": "Tandil Backend API. Env: base_url, token, vendor_id, product_id.\n\nHierarchy: main folders (Client Dashboard, Admin Dashboard, …) → subfolders → APIs.\n\n**v6.3.4:** Expo Android — register `ExponentPushToken[...]` with `platform: android`; Laravel sends via exp.host (no server FCM keys). Optional `EXPO_ANDROID_CHANNEL_ID=tandil_default`.\n\n**v6.3.3:** `POST /api/auth/device-token` — only `token` is required; `platform` recommended. Postman examples omit optional `device_id`, `app_version`, `locale`.\n\n**v6.3.2:** Expo push — `ExponentPushToken[...]` on `device_push_tokens` is sent via `https://exp.host/--/api/v2/push/send` (not direct APNs). When a client order becomes **paid**, all **admin** users get DB notification `type: new_paid_order` + push to their tokens. Native iOS hex tokens still use APNs. Env: `EXPO_PUSH_ENABLED`, optional `EXPO_ACCESS_TOKEN`.\n\n**v6.3.1:** Device push tokens — POST/DELETE `/api/auth/device-token` and `/api/user/device-token`. Push tap data: `type`, `order_id`, `visit_id`, `subscription_id` (no `notification_id`).\n\n**v6.3.0:** Vendor/admin **service-pricing multiselect** — `enable_fixed_price`, `enable_per_m2`, `fixed_price`, `per_m2_price` (+ GET `area_pricing_settings`, `price_per_m2`). Legacy single-mode: `pricing_type` + `price`. Shop product detail: `pricing_type` multi + `price_per_m2` / breakdown. Cart: `area_pricing_mode` (`fixed`|`per_m2`) when both enabled.\n\n**v6.2.1:** Admin vendor pricing split `/pricing/service` + `/pricing/tree-palm`.\n\nAfter adding APIs: append in the correct subfolder, then optionally run:\n  php scripts/force_sort_postman_collection.php\n  php scripts/smoke_postman_number_order.php\n\nLAST_SORTED_AT: 2026-10-27T00:00:00Z\nCOLLECTION_ID: 298aa033-ad49-476b-96e3-9deff814dc55",
+        "name": "Tandil Backend v6.3.5",
+        "description": "Tandil Backend API. Env: base_url, token, vendor_id, product_id.\n\nHierarchy: main folders (Client Dashboard, Admin Dashboard, …) → subfolders → APIs.\n\n**v6.3.5:** Admin mobile orders — `GET /api/admin/orders/{id}`, `/track`, `/reports`; `GET .../dashboard/order-statistics/orders` rows include `actions.overview|tracking|reports`. Admin notifications inbox defaults to **self** (omit `scope`); cross-user lists use `?scope=statistics|all_users|delivery` (broadcasts deduped by `meta.broadcast_id` on statistics). Vendor `POST /api/vendor/auth/register` accepts optional push fields (`token` / `expo_push_token`, `platform`, `device_id`) → `device_push_tokens` before approval lifecycle push.\n\n**v6.3.4:** Expo Android — register `ExponentPushToken[...]` with `platform: android`; Laravel sends via exp.host (no server FCM keys). Optional `EXPO_ANDROID_CHANNEL_ID=tandil_default`.\n\n**v6.3.3:** `POST /api/auth/device-token` — only `token` is required; `platform` recommended. Postman examples omit optional `device_id`, `app_version`, `locale`.\n\n**v6.3.2:** Expo push — `ExponentPushToken[...]` on `device_push_tokens` is sent via `https://exp.host/--/api/v2/push/send` (not direct APNs). When a client order becomes **paid**, all **admin** users get DB notification `type: new_paid_order` + push to their tokens. Native iOS hex tokens still use APNs. Env: `EXPO_PUSH_ENABLED`, optional `EXPO_ACCESS_TOKEN`.\n\n**v6.3.1:** Device push tokens — POST/DELETE `/api/auth/device-token` and `/api/user/device-token`. Push tap data: `type`, `order_id`, `visit_id`, `subscription_id` (no `notification_id`).\n\n**v6.3.0:** Vendor/admin **service-pricing multiselect** — `enable_fixed_price`, `enable_per_m2`, `fixed_price`, `per_m2_price` (+ GET `area_pricing_settings`, `price_per_m2`). Legacy single-mode: `pricing_type` + `price`. Shop product detail: `pricing_type` multi + `price_per_m2` / breakdown. Cart: `area_pricing_mode` (`fixed`|`per_m2`) when both enabled.\n\n**v6.2.1:** Admin vendor pricing split `/pricing/service` + `/pricing/tree-palm`.\n\nAfter adding APIs: append in the correct subfolder, then optionally run:\n  php scripts/force_sort_postman_collection.php\n  php scripts/smoke_postman_number_order.php\n\nLAST_SORTED_AT: 2026-10-27T00:00:00Z\nCOLLECTION_ID: 298aa033-ad49-476b-96e3-9deff814dc55",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
         "_exporter_id": "tandil-safe-298aa033",
-        "version": "6.3.4",
+        "version": "6.3.5",
         "_postman_id": "298aa033-ad49-476b-96e3-9deff814dc55"
     },
     "item": [
@@ -267,7 +267,7 @@
                                     }
                                 ],
                                 "url": {
-                                    "raw": "{{base_url}}/api/admin/notifications?per_page=20&q=&filter=all&kind=&audience_role=",
+                                    "raw": "{{base_url}}/api/admin/notifications?per_page=20&q=&filter=all&kind=&audience_role=&scope=",
                                     "host": [
                                         "{{base_url}}"
                                     ],
@@ -300,10 +300,15 @@
                                             "key": "audience_role",
                                             "value": "",
                                             "description": "client | technician | supervisor | area_manager | hr | vendor | admin | other | unknown"
+                                        },
+                                        {
+                                            "key": "scope",
+                                            "value": "",
+                                            "description": "Omit or empty = self inbox only (default). statistics | all_users | delivery for cross-user / broadcast stats (statistics dedupes by meta.broadcast_id)."
                                         }
                                     ]
                                 },
-                                "description": "GET /api/admin/notifications with Statics-page filters."
+                                "description": "GET /api/admin/notifications with Statics-page filters. Default scope is **self** (admin's own inbox). Use `?scope=statistics` on the Notification Statistics screen — one row per broadcast, with delivery_count / recipient_counts."
                             }
                         },
                         {
@@ -1579,6 +1584,24 @@
                                             "description": "Minimum order amount (AED). Required."
                                         },
                                         {
+                                            "key": "token",
+                                            "value": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]",
+                                            "type": "text",
+                                            "description": "Optional. Mobile push token for vendor app — aliases: expo_push_token, push_token, fcm_token, expoPushToken, pushToken, deviceToken. Upserted to device_push_tokens on successful registration (status updates push after admin approve/reject)."
+                                        },
+                                        {
+                                            "key": "platform",
+                                            "value": "android",
+                                            "type": "text",
+                                            "description": "Optional but recommended with token: ios | android | web."
+                                        },
+                                        {
+                                            "key": "device_id",
+                                            "value": "",
+                                            "type": "text",
+                                            "description": "Optional. Stable device id; prunes older tokens for same device/platform."
+                                        },
+                                        {
                                             "key": "terms_accepted",
                                             "value": "1",
                                             "type": "text",
@@ -1598,7 +1621,7 @@
                                         "register"
                                     ]
                                 },
-                                "description": "Public multipart sign-up matching the mobile Vendor Registration wizard (marketplace). Creates user + vendor (`pending`) + full profile + documents. Admin must approve before selling. form-data only. Aliases: company_name, authorized_person_name. Times: opens_at + closes_at → operating_hours. **category_ids optional** — categories can be selected later in onboarding (PUT /api/vendor/application or onboarding categories). **vendor_type supports multi-select** — send it as repeated `vendor_type[]` form-data fields (one per chip) to select more than one type; a single `vendor_type` field still works for one value. Response `data.profile.vendor_types` returns the full selection ({id,name,slug}[]) and `data.profile.vendor_type_label` joins all selected names.\n\n**For contractor app use:** `POST /api/contractor/auth/register` (Register Contractor) — that is the only contractor signup API."
+                                "description": "Public multipart sign-up matching the mobile Vendor Registration wizard (marketplace). Creates user + vendor (`pending`) + full profile + documents. Admin must approve before selling. form-data only. Aliases: company_name, authorized_person_name. Times: opens_at + closes_at → operating_hours. **category_ids optional** — categories can be selected later in onboarding (PUT /api/vendor/application or onboarding categories). **vendor_type supports multi-select** — send it as repeated `vendor_type[]` form-data fields (one per chip) to select more than one type; a single `vendor_type` field still works for one value. Response `data.profile.vendor_types` returns the full selection ({id,name,slug}[]) and `data.profile.vendor_type_label` joins all selected names.\n\n**Optional push (mobile):** send `token` (or alias) + `platform`; optional `device_id`. Stored before admin/vendor registration notifications fire.\n\n**For contractor app use:** `POST /api/contractor/auth/register` (Register Contractor) — that is the only contractor signup API."
                             }
                         },
                         {
@@ -6658,6 +6681,31 @@
                                 },
                                 {
                                     "name": "04. Admin Dashboard Order Statistics - Orders Buckets",
+                                    "event": [
+                                        {
+                                            "listen": "test",
+                                            "script": {
+                                                "type": "text/javascript",
+                                                "exec": [
+                                                    "if (pm.response.code === 200) {",
+                                                    "    var d = pm.response.json();",
+                                                    "    var buckets = d.data || {};",
+                                                    "  var keys = Object.keys(buckets);",
+                                                    "    for (var i = 0; i < keys.length; i++) {",
+                                                    "        var orders = buckets[keys[i]] && buckets[keys[i]].orders;",
+                                                    "        if (orders && orders.length) {",
+                                                    "            var id = orders[0].id;",
+                                                    "            pm.collectionVariables.set('order_id', String(id));",
+                                                    "            pm.environment.set('order_id', String(id));",
+                                                    "            console.log('Saved order_id from bucket', keys[i], id);",
+                                                    "            break;",
+                                                    "        }",
+                                                    "    }",
+                                                    "}"
+                                                ]
+                                            }
+                                        }
+                                    ],
                                     "request": {
                                         "method": "GET",
                                         "header": [
@@ -6690,7 +6738,7 @@
                                                 }
                                             ]
                                         },
-                                        "description": "Get bucketed order lists aligned with admin order statistics cards. Returns count + orders[] for total_orders, pending_orders, assigned_orders, in_progress_orders, completed_orders, cancelled_orders, refunded_orders."
+                                        "description": "Get bucketed order lists aligned with admin order statistics cards. Returns count + orders[] for total_orders, pending_orders, assigned_orders, in_progress_orders, completed_orders, cancelled_orders, refunded_orders.\n\nEach order row includes `actions`: `overview` (`/api/admin/orders/{id}`), `tracking` (`…/track`), `reports` (`…/reports`) — use for Admin Orders mobile list → detail tabs. Test script saves first order `id` to {{order_id}}."
                                     }
                                 },
                                 {
@@ -7634,7 +7682,7 @@
                                             }
                                         ],
                                         "url": {
-                                            "raw": "{{base_url}}/api/admin/notifications?per_page=20&q=&filter=all&kind=&audience_role=",
+                                            "raw": "{{base_url}}/api/admin/notifications?per_page=20&q=&filter=all&kind=&audience_role=&scope=",
                                             "host": [
                                                 "{{base_url}}"
                                             ],
@@ -7668,10 +7716,75 @@
                                                     "key": "audience_role",
                                                     "value": "",
                                                     "description": "client | technician | supervisor | area_manager | hr | vendor | admin | other | unknown"
+                                                },
+                                                {
+                                                    "key": "scope",
+                                                    "value": "",
+                                                    "description": "Default self inbox. statistics | all_users | delivery for admin cross-user views."
                                                 }
                                             ]
                                         },
-                                        "description": "GET /api/admin/notifications with full Statics filters. Returns notifications + unread_count + total_count + read_count + applied_filters."
+                                        "description": "GET /api/admin/notifications with full Statics filters. Default **self** inbox (`scope` omitted). Response includes notifications + unread_count + total_count + read_count + applied_filters + `scope: self`. For broadcast statistics list use **07a** (`scope=statistics`)."
+                                    }
+                                },
+                                {
+                                    "name": "07a. Notifications - Statistics (scope=statistics)",
+                                    "request": {
+                                        "method": "GET",
+                                        "header": [
+                                            {
+                                                "key": "Authorization",
+                                                "value": "Bearer {{token}}"
+                                            },
+                                            {
+                                                "key": "Accept",
+                                                "value": "application/json"
+                                            }
+                                        ],
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/notifications?per_page=20&scope=statistics&q=&filter=all&kind=&audience_role=",
+                                            "host": [
+                                                "{{base_url}}"
+                                            ],
+                                            "path": [
+                                                "api",
+                                                "admin",
+                                                "notifications"
+                                            ],
+                                            "query": [
+                                                {
+                                                    "key": "per_page",
+                                                    "value": "20",
+                                                    "description": "Optional, 1-100"
+                                                },
+                                                {
+                                                    "key": "scope",
+                                                    "value": "statistics",
+                                                    "description": "Required for this request — deduped broadcast rows + delivery_count / recipient_counts"
+                                                },
+                                                {
+                                                    "key": "q",
+                                                    "value": "",
+                                                    "description": "Search text (optional)"
+                                                },
+                                                {
+                                                    "key": "filter",
+                                                    "value": "all",
+                                                    "description": "all | unread | read"
+                                                },
+                                                {
+                                                    "key": "kind",
+                                                    "value": "",
+                                                    "description": "all | announcement | tip | leave | other"
+                                                },
+                                                {
+                                                    "key": "audience_role",
+                                                    "value": "",
+                                                    "description": "client | technician | supervisor | area_manager | hr | vendor | admin | other | unknown"
+                                                }
+                                            ]
+                                        },
+                                        "description": "GET /api/admin/notifications?scope=statistics — Admin **Notification statistics** screen. One row per admin broadcast (`meta.broadcast_id`), not one row per recipient. Includes delivery_count and recipient_counts when available."
                                     }
                                 },
                                 {
@@ -11345,9 +11458,98 @@
                                 },
                                 "description": "POST /api/admin/orders/{id}/refund - Process manual refund from admin API. Body: refund_amount, refund_reason(optional). Auth: Admin bearer token."
                             }
+                        },
+                        {
+                            "name": "06. Admin Order Overview",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Authorization",
+                                        "value": "Bearer {{token}}"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{base_url}}/api/admin/orders/{{order_id}}",
+                                    "host": [
+                                        "{{base_url}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "admin",
+                                        "orders",
+                                        "{{order_id}}"
+                                    ]
+                                },
+                                "description": "GET /api/admin/orders/{id} — Admin order overview (mobile detail). Returns order snapshot, customer, fulfillment hints, and `endpoints` for track/reports. Auth: admin bearer. {{order_id}} from dashboard order-statistics/orders or `actions.overview`."
+                            }
+                        },
+                        {
+                            "name": "07. Admin Order Tracking (lifecycle)",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Authorization",
+                                        "value": "Bearer {{token}}"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{base_url}}/api/admin/orders/{{order_id}}/track",
+                                    "host": [
+                                        "{{base_url}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "admin",
+                                        "orders",
+                                        "{{order_id}}",
+                                        "track"
+                                    ]
+                                },
+                                "description": "GET /api/admin/orders/{id}/track — Lifecycle stages, supervisor/technician cards, activity_history, timeline for Admin Orders **Tracking** tab. Auth: admin bearer."
+                            }
+                        },
+                        {
+                            "name": "08. Admin Order Reports",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Authorization",
+                                        "value": "Bearer {{token}}"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{base_url}}/api/admin/orders/{{order_id}}/reports",
+                                    "host": [
+                                        "{{base_url}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "admin",
+                                        "orders",
+                                        "{{order_id}}",
+                                        "reports"
+                                    ]
+                                },
+                                "description": "GET /api/admin/orders/{id}/reports — Status cards, technician field report, supervisor review, client final report for Admin Orders **Reports** tab. Auth: admin bearer."
+                            }
                         }
                     ],
-                    "description": "Admin: export orders to Excel (CSV); send export by email to supplier (manual or use cron for automatic)."
+                    "description": "Admin: export orders to Excel (CSV); send export by email to supplier (manual or use cron for automatic). Mobile: overview/track/reports on `GET /api/admin/orders/{id}` (+ `/track`, `/reports`); list rows expose `actions` from order-statistics/orders."
                 },
                 {
                     "name": "10. Coupons",
