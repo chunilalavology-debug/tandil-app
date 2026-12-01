@@ -80,15 +80,52 @@ final class AdminOrderTrackingService
         $supervisorReview = $this->supervisorReviewBlock($report);
         $clientReport = $this->clientReportBlock($order, $report);
 
+        $orderId = $order->id;
+
         return [
-            'order_id' => $order->id,
+            'order_id' => $orderId,
             'order_number' => $order->publicOrderNumber(),
             'status_cards' => $statusCards,
             'technician_field_report' => $technicianReport,
             'supervisor_review' => $supervisorReview,
             'client_final_report' => $clientReport,
             'can_view_combined' => $report !== null,
+            'service_status' => [
+                'order_status' => $order->order_status,
+                'order_status_label' => $this->orderStatusLabel($order->order_status),
+                'editable_statuses' => [
+                    ['value' => 'pending', 'label' => 'Pending'],
+                    ['value' => 'assigned', 'label' => 'Assigned'],
+                    ['value' => 'in_progress', 'label' => 'In Progress'],
+                    ['value' => 'completed', 'label' => 'Completed'],
+                    ['value' => 'delivered', 'label' => 'Delivered'],
+                    ['value' => 'cancelled', 'label' => 'Cancelled'],
+                ],
+            ],
+            'context' => [
+                'visit_id' => $visit?->id,
+                'report_id' => $report?->id,
+                'technician_id' => $visit?->technician_id,
+                'supervisor_id' => $visit?->supervisor_id ?? $report?->supervisor_id,
+            ],
+            'admin_actions' => [
+                'update_order_status' => 'PATCH /api/admin/orders/'.$orderId.'/status',
+                'update_technician_report' => 'PUT /api/admin/orders/'.$orderId.'/reports/technician',
+                'update_supervisor_report' => 'PUT /api/admin/orders/'.$orderId.'/reports/supervisor',
+                'send_to_client' => 'POST /api/admin/orders/'.$orderId.'/reports/send-to-client',
+            ],
+            'admin_hint' => 'Admin can edit technician/supervisor remarks, update service order status, and send the final report to the client.',
         ];
+    }
+
+    private function orderStatusLabel(?string $status): string
+    {
+        $normalized = strtolower(trim((string) $status));
+        if ($normalized === '') {
+            return 'Pending';
+        }
+
+        return ucwords(str_replace('_', ' ', $normalized));
     }
 
     private function loadOrder(Order $order): Order
