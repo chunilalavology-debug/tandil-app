@@ -174,25 +174,13 @@ final class AdminOrderTrackingService
     {
         return [
             'method' => 'POST',
-            'content_types' => ['application/json', 'multipart/form-data'],
-            'body_keys' => [
-                'status',
-                'supervisor_notes',
-                'notes',
-                'recommendations',
-                'recommended_products',
-                'before_photo',
-                'after_photo',
-            ],
+            'content_types' => ['application/json'],
+            'body_keys' => ['status', 'supervisor_notes', 'recommendations'],
             'fields' => [
-                'status' => 'sent_to_client (optional on POST — endpoint always releases when called)',
-                'notes' => 'string — alias for supervisor_notes (saved before release)',
-                'supervisor_notes' => 'string',
-                'recommendations' => 'array — same as supervisor finalize (Needs Fertilizer, …)',
+                'status' => 'required — must be sent_to_client',
+                'supervisor_notes' => 'string — supervisor review text',
+                'recommendations' => 'array — e.g. Needs Vitamins (see recommendation_options)',
                 'recommendation_options' => SupervisorReportRecommendations::optionsForApi(),
-                'recommended_products' => 'array of product ids',
-                'before_photo' => 'file (optional)',
-                'after_photo' => 'file (optional)',
             ],
             'client_report_keys' => [
                 'technician_notes',

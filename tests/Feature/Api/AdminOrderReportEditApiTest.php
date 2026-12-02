@@ -133,5 +133,12 @@ class AdminOrderReportEditApiTest extends TestCase
             ->assertJsonPath('data.client_report.supervisor_notes', 'Released to client with admin notes.')
             ->assertJsonPath('data.client_report.recommendations', ['Needs Watering'])
             ->assertJsonPath('data.reports_screen.status_cards.client_report.status', 'sent');
+
+        $this->postJson('/api/admin/orders/'.$order->id.'/reports/send-to-client', [
+            'status' => 'sent_to_client',
+            'supervisor_notes' => 'x',
+            'notes' => 'not allowed',
+        ], $headers)
+            ->assertStatus(422);
     }
 }

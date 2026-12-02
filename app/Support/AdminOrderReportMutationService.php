@@ -52,12 +52,12 @@ final class AdminOrderReportMutationService
         return $report->fresh(['visit.photos']);
     }
 
-    public function updateSupervisorReport(Order $order, Request $request, User $admin, bool $sendToClient = false): Report
+    public function updateSupervisorReport(Order $order, Request $request, User $admin): Report
     {
         $report = $this->requireReport($order);
         $visit = $this->requireVisit($order);
 
-        $data = $this->validateSupervisorReportBody($request, $sendToClient);
+        $data = $this->validateSupervisorReportBody($request);
 
         $this->applySupervisorReportFields($report, $request, $data);
 
@@ -68,26 +68,61 @@ final class AdminOrderReportMutationService
         $report->save();
         $this->applyBeforeAfterPhotos($visit, $request);
 
-        if ($sendToClient) {
-            $this->deliverReportToClient($order, $visit->fresh(['photos', 'report']), $report, $admin);
-        }
-
         return $report->fresh(['visit.photos']);
     }
 
     public function sendReportToClient(Order $order, Request $request, User $admin): Report
     {
-        return $this->updateSupervisorReport($order, $request, $admin, true);
+        $report = $this->requireReport($order);
+        $visit = $this->requireVisit($order);
+
+        $data = $this->validateSendToClientBody($request);
+
+        if (array_key_exists('supervisor_notes', $data)) {
+            $report->supervisor_notes = $data['supervisor_notes'];
+        }
+        if (array_key_exists('recommendations', $data)) {
+            $report->recommendations = SupervisorReportRecommendations::normalizeSelected($data['recommendations']);
+        }
+
+        if (! $report->supervisor_id && $visit->supervisor_id) {
+            $report->supervisor_id = $visit->supervisor_id;
+        }
+
+        $report->save();
+
+        $this->deliverReportToClient($order, $visit->fresh(['photos', 'report']), $report, $admin);
+
+        return $report->fresh(['visit.photos']);
     }
 
     /**
-     * @return array{notes?: string, supervisor_notes?: string, status?: string, recommendations?: list<string>, recommended_products?: list<int>}
+     * POST send-to-client: exactly status, supervisor_notes, recommendations (no other keys).
+     *
+     * @return array{status: string, supervisor_notes?: string, recommendations?: list<string>}
      */
-    private function validateSupervisorReportBody(Request $request, bool $forSendToClient = false): array
+    private function validateSendToClientBody(Request $request): array
+    {
+        return Validator::make($request->all(), [
+            'status' => 'required|string|in:sent_to_client',
+            'supervisor_notes' => 'nullable|string|max:10000',
+            'recommendations' => 'nullable|array',
+            'recommendations.*' => 'nullable|string|max:255',
+            'notes' => 'prohibited',
+            'recommended_products' => 'prohibited',
+            'before_photo' => 'prohibited',
+            'after_photo' => 'prohibited',
+        ])->validate();
+    }
+
+    /**
+     * @return array{notes?: string, supervisor_notes?: string, recommendations?: list<string>, recommended_products?: list<int>}
+     */
+    private function validateSupervisorReportBody(Request $request): array
     {
         $imageRule = 'nullable|file|image|mimes:jpeg,png,jpg,gif,webp|max:25600';
 
-        $rules = [
+        return Validator::make($request->all(), [
             'notes' => 'nullable|string|max:10000',
             'supervisor_notes' => 'nullable|string|max:10000',
             'recommendations' => 'nullable|array',
@@ -96,13 +131,8 @@ final class AdminOrderReportMutationService
             'recommended_products.*' => 'nullable|integer|exists:products,id',
             'before_photo' => $imageRule,
             'after_photo' => $imageRule,
-        ];
-
-        if ($forSendToClient) {
-            $rules['status'] = 'nullable|string|in:sent_to_client';
-        }
-
-        return Validator::make($request->all(), $rules)->validate();
+            'status' => 'prohibited',
+        ])->validate();
     }
 
     /**
