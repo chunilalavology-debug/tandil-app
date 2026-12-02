@@ -57,7 +57,7 @@ final class AdminOrderReportMutationService
         $report = $this->requireReport($order);
         $visit = $this->requireVisit($order);
 
-        $data = $this->validateSupervisorReportBody($request);
+        $data = $this->validateSupervisorReportBody($request, $sendToClient);
 
         $this->applySupervisorReportFields($report, $request, $data);
 
@@ -81,13 +81,13 @@ final class AdminOrderReportMutationService
     }
 
     /**
-     * @return array{notes?: string, supervisor_notes?: string, recommendations?: list<string>, recommended_products?: list<int>}
+     * @return array{notes?: string, supervisor_notes?: string, status?: string, recommendations?: list<string>, recommended_products?: list<int>}
      */
-    private function validateSupervisorReportBody(Request $request): array
+    private function validateSupervisorReportBody(Request $request, bool $forSendToClient = false): array
     {
         $imageRule = 'nullable|file|image|mimes:jpeg,png,jpg,gif,webp|max:25600';
 
-        return Validator::make($request->all(), [
+        $rules = [
             'notes' => 'nullable|string|max:10000',
             'supervisor_notes' => 'nullable|string|max:10000',
             'recommendations' => 'nullable|array',
@@ -96,7 +96,13 @@ final class AdminOrderReportMutationService
             'recommended_products.*' => 'nullable|integer|exists:products,id',
             'before_photo' => $imageRule,
             'after_photo' => $imageRule,
-        ])->validate();
+        ];
+
+        if ($forSendToClient) {
+            $rules['status'] = 'nullable|string|in:sent_to_client';
+        }
+
+        return Validator::make($request->all(), $rules)->validate();
     }
 
     /**

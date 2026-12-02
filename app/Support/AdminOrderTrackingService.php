@@ -176,14 +176,16 @@ final class AdminOrderTrackingService
             'method' => 'POST',
             'content_types' => ['application/json', 'multipart/form-data'],
             'body_keys' => [
-                'notes',
+                'status',
                 'supervisor_notes',
+                'notes',
                 'recommendations',
                 'recommended_products',
                 'before_photo',
                 'after_photo',
             ],
             'fields' => [
+                'status' => 'sent_to_client (optional on POST — endpoint always releases when called)',
                 'notes' => 'string — alias for supervisor_notes (saved before release)',
                 'supervisor_notes' => 'string',
                 'recommendations' => 'array — same as supervisor finalize (Needs Fertilizer, …)',
