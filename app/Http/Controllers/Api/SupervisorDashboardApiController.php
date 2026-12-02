@@ -123,12 +123,25 @@ class SupervisorDashboardApiController extends Controller
     /** Visits that need supervisor action: unassigned, pending/scheduled, or escalated after auto-dispatch failures. */
     private function assignableVisitsQuery(Request $request)
     {
-        // Assign Tasks: jobs I already Accepted (claimed). Still open for technician assign.
-        return $this->claimedVisitsQuery($request)->where(function ($q) {
-            $q->whereNull('technician_id')
-                ->orWhereIn('status', ['pending', 'scheduled', 'pending_acceptance'])
-                ->orWhereNotNull('escalated_at');
-        })->whereNotIn('status', ['completed', 'approved', 'rejected', 'cancelled']);
+        // Assign Tasks: jobs I claimed that still need a technician (or re-assign after offer expiry/reject).
+        // Do not list jobs with an active pending_acceptance offer (technician_id + future accept_by).
+        return $this->claimedVisitsQuery($request)
+            ->whereNotIn('status', ['completed', 'approved', 'rejected', 'cancelled', 'in_progress'])
+            ->where(function ($q) {
+                $q->where(function ($unassigned) {
+                    $unassigned->whereNull('technician_id')
+                        ->where(function ($status) {
+                            $status->whereIn('status', ['pending', 'scheduled'])
+                                ->orWhereNotNull('escalated_at');
+                        });
+                })->orWhere(function ($reoffer) {
+                    $reoffer->where('status', 'pending_acceptance')
+                        ->where(function ($active) {
+                            $active->whereNull('accept_by')
+                                ->orWhere('accept_by', '<=', now());
+                        });
+                });
+            });
     }
 
     /** Visits the supervisor can update or reassign: my claimed + unclaimed pool (for claim/detail). */

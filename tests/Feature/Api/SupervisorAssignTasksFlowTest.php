@@ -131,6 +131,20 @@ class SupervisorAssignTasksFlowTest extends TestCase
         $this->assertSame('pending_acceptance', $visitAccept->status);
         $this->assertNotNull($visitAccept->accept_by);
 
+        // Offered job must disappear from Available Tasks until accept / reject / expiry
+        $assignments = $this->actingAs($supervisor, 'sanctum')
+            ->getJson('/api/supervisor/assignments?per_page=20');
+        $assignments->assertOk()->assertJsonPath('success', true);
+        $assignmentIds = collect($assignments->json('data.data', $assignments->json('data', [])))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id);
+        $this->assertFalse($assignmentIds->contains((int) $visitAccept->id));
+
+        $assignTasks = $this->actingAs($supervisor, 'sanctum')->getJson('/api/supervisor/assign-tasks');
+        $assignTasks->assertOk();
+        $availableAfter = collect($assignTasks->json('data.available_tasks', []));
+        $this->assertFalse($availableAfter->contains(fn ($t) => (int) $t['id'] === (int) $visitAccept->id));
+
         // Technician accepts -> in_progress
         $this->assertSame('technician', (string) $technician->fresh()->role);
         $techAccept = $this->actingAs($technician, 'sanctum')
