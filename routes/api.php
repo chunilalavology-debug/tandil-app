@@ -414,6 +414,7 @@ Route::middleware(['auth:sanctum', 'role:supervisor'])->prefix('supervisor')->gr
     Route::post('/reports/{id}/accept', [\App\Http\Controllers\Api\SupervisorDashboardApiController::class, 'reportAccept']);
     Route::post('/reports/{id}/reject', [\App\Http\Controllers\Api\SupervisorDashboardApiController::class, 'reportReject']);
     Route::post('/reports/generate', [\App\Http\Controllers\Api\SupervisorDashboardApiController::class, 'reportsGenerate']);
+    Route::put('/reports/{id}', [\App\Http\Controllers\Api\SupervisorDashboardApiController::class, 'reportsUpdate']);
     Route::get('/reports/{id}', [\App\Http\Controllers\Api\SupervisorDashboardApiController::class, 'reportsShow']);
     Route::get('/reports/{id}/download', [\App\Http\Controllers\Api\SupervisorDashboardApiController::class, 'reportsDownload']);
 

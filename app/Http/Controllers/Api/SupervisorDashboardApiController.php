@@ -19,6 +19,7 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Support\OrderToVisitDispatcher;
 use App\Support\ServiceAreaPricing;
+use App\Support\SupervisorReportRecommendations;
 use App\Support\UserCredentialRules;
 use App\Support\VisitOrderTrackingSync;
 use App\Models\Area;
@@ -2284,6 +2285,60 @@ class SupervisorDashboardApiController extends Controller
     }
 
     /**
+     * PUT /api/supervisor/reports/{id}
+     * Supervisor Report screen: save supervisor_notes (body key `notes` or `supervisor_notes`) and recommendations[].
+     */
+    public function reportsUpdate(Request $request, int $id): JsonResponse
+    {
+        $report = $this->reportsForSupervisorQuery($request)->where('id', $id)->first();
+
+        if (! $report) {
+            return response()->json(['success' => false, 'message' => 'Report not found.'], 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'notes' => 'nullable|string|max:5000',
+            'supervisor_notes' => 'nullable|string|max:5000',
+            'recommendations' => 'nullable|array',
+            'recommendations.*' => 'nullable|string|max:255',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'errors' => $validator->errors()], 422);
+        }
+
+        $report->supervisor_id = (int) $request->user()->id;
+
+        if ($request->has('supervisor_notes')) {
+            $report->supervisor_notes = $request->input('supervisor_notes');
+        } elseif ($request->has('notes')) {
+            $report->supervisor_notes = $request->input('notes');
+        }
+
+        if ($request->has('recommendations')) {
+            $report->recommendations = SupervisorReportRecommendations::normalizeSelected($request->input('recommendations', []));
+        }
+
+        $report->save();
+
+        $selected = array_values((array) ($report->recommendations ?? []));
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Supervisor report updated.',
+            'data' => [
+                'id' => $report->id,
+                'visit_id' => $report->visit_id,
+                'status' => $report->status,
+                'supervisor_notes' => $report->supervisor_notes,
+                'notes' => $report->supervisor_notes,
+                'recommendations' => $selected,
+                'recommendation_options' => SupervisorReportRecommendations::optionsForApi(),
+            ],
+        ]);
+    }
+
+    /**
      * GET /api/supervisor/reports/{id}
      * Show a single field report (from technician). Id is the Report id from the list (GET /reports).
      */
@@ -2332,6 +2387,10 @@ class SupervisorDashboardApiController extends Controller
             'service' => $meta['service_name'] ?? ($visit?->subscription?->plan ? str_replace('_', ' ', (string) $visit->subscription->plan) : null) ?? 'Visit',
             'submitted_at' => $report->created_at?->toIso8601String(),
             'technician_notes' => $report->technician_notes,
+            'supervisor_notes' => $report->supervisor_notes,
+            'notes' => $report->supervisor_notes,
+            'recommendations' => array_values((array) ($report->recommendations ?? [])),
+            'recommendation_options' => SupervisorReportRecommendations::optionsForApi(),
             'before_photos' => $beforePhotos,
             'after_photos' => $afterPhotos,
             'visit' => $visit ? [

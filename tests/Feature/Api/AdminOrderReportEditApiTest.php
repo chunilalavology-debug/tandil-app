@@ -118,10 +118,12 @@ class AdminOrderReportEditApiTest extends TestCase
 
         $this->putJson('/api/admin/orders/'.$order->id.'/reports/supervisor', [
             'notes' => 'Admin verified quality.',
+            'recommendations' => ['Needs Fertilizer', 'Needs Pruning'],
             'status' => 'approved',
         ], $headers)
             ->assertOk()
-            ->assertJsonPath('data.status', 'approved');
+            ->assertJsonPath('data.status', 'approved')
+            ->assertJsonPath('data.reports_screen.supervisor_review.recommendations', ['Needs Fertilizer', 'Needs Pruning']);
 
         $this->postJson('/api/admin/orders/'.$order->id.'/reports/send-to-client', [
             'notes' => 'Released to client.',

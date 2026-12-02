@@ -150,9 +150,11 @@ final class AdminOrderTrackingService
         return [
             'method' => 'PUT',
             'content_types' => ['application/json', 'multipart/form-data'],
-            'body_keys' => ['status', 'notes', 'before_photo', 'after_photo'],
+            'body_keys' => ['status', 'notes', 'recommendations', 'before_photo', 'after_photo'],
             'fields' => [
                 'notes' => 'string — saved to supervisor_notes',
+                'recommendations' => 'array of strings — e.g. Needs Fertilizer, Needs Watering (see recommendation_options)',
+                'recommendation_options' => SupervisorReportRecommendations::optionsForApi(),
                 'status' => 'pending|finalized|approved|sent_to_client|rejected',
                 'before_photo' => 'file (optional)',
                 'after_photo' => 'file (optional)',
@@ -616,6 +618,7 @@ final class AdminOrderTrackingService
             'reviewed_at' => $this->ts($report->approved_at),
             'reviewer_name' => $report->supervisor?->name,
             'supervisor_notes' => $report->supervisor_notes,
+            'recommendations' => array_values((array) ($report->recommendations ?? [])),
             'message' => match ((string) $report->status) {
                 'pending' => 'Technician report received — awaiting supervisor quality verification.',
                 'approved' => 'Supervisor approved the field report.',

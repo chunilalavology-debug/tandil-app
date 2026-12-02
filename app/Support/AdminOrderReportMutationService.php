@@ -72,6 +72,10 @@ final class AdminOrderReportMutationService
             $report->supervisor_notes = $data['notes'];
         }
 
+        if (array_key_exists('recommendations', $data)) {
+            $report->recommendations = SupervisorReportRecommendations::normalizeSelected($data['recommendations']);
+        }
+
         if (! $report->supervisor_id && $visit->supervisor_id) {
             $report->supervisor_id = $visit->supervisor_id;
         }
@@ -102,7 +106,7 @@ final class AdminOrderReportMutationService
     }
 
     /**
-     * @return array{notes?: string, status?: string}
+     * @return array{notes?: string, status?: string, recommendations?: list<string>}
      */
     private function validateSimpleReportBody(Request $request, bool $forSupervisor): array
     {
@@ -116,6 +120,8 @@ final class AdminOrderReportMutationService
 
         if ($forSupervisor) {
             $rules['status'] = 'nullable|string|in:pending,finalized,approved,sent_to_client,rejected';
+            $rules['recommendations'] = 'nullable|array';
+            $rules['recommendations.*'] = 'nullable|string|max:255';
         } else {
             $rules['status'] = 'nullable|string|in:draft,pending,approved,rejected';
         }
