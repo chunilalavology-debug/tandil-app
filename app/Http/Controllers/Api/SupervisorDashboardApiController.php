@@ -14,7 +14,11 @@ use App\Models\Visit;
 use App\Models\VisitSupervisorDecline;
 use App\Models\TechnicianBreak;
 use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Product;
+use App\Models\ProductImage;
 use App\Support\OrderToVisitDispatcher;
+use App\Support\ServiceAreaPricing;
 use App\Support\UserCredentialRules;
 use App\Support\VisitOrderTrackingSync;
 use App\Models\Area;
@@ -1129,7 +1133,8 @@ class SupervisorDashboardApiController extends Controller
                 'area:id,name,location',
                 'order.user',
                 'order.shippingAddress',
-                'orderItem.product:id,name,job_duration',
+                'order.items.product.primaryImage',
+                'orderItem.product.primaryImage',
             ])
             ->find($id);
         if (! $visit) {
@@ -1137,7 +1142,7 @@ class SupervisorDashboardApiController extends Controller
         }
 
         $visit = OrderToVisitDispatcher::syncVisitScheduleFromLinkedOrder($visit);
-        $visit->loadMissing(['order.user', 'order.shippingAddress', 'orderItem.product', 'area']);
+        $visit->loadMissing(['order.user', 'order.shippingAddress', 'order.items.product.primaryImage', 'orderItem.product.primaryImage', 'area']);
 
         $sub = $visit->subscription;
         $client = $sub?->client;
@@ -1195,7 +1200,23 @@ class SupervisorDashboardApiController extends Controller
             ] : null,
         ] : null;
 
-        $visit->makeHidden(['supervisor', 'technician', 'area', 'order', 'orderItem', 'subscription_id']);
+        $linkedOrder = $visit->order;
+        if (! $linkedOrder && $visit->order_id) {
+            $linkedOrder = Order::query()
+                ->with(['user', 'shippingAddress', 'items.product.primaryImage'])
+                ->find((int) $visit->order_id);
+        }
+
+        $linkedItem = $this->resolveVisitLinkedOrderItem($visit, $linkedOrder);
+        $visit->unsetRelation('order');
+        $visit->unsetRelation('orderItem');
+        $visit->setAttribute('order', $linkedOrder ? $this->mapAssignmentOrderForApi($linkedOrder, $visit) : null);
+        $visit->setAttribute('product', $this->mapAssignmentProductForApi($linkedItem?->product, $linkedItem));
+        if ($linkedItem) {
+            $visit->setAttribute('order_item', $this->mapAssignmentOrderItemForApi($linkedItem));
+        }
+
+        $visit->makeHidden(['supervisor', 'technician', 'area', 'subscription_id']);
 
         return response()->json([
             'success' => true,
@@ -1847,6 +1868,9 @@ class SupervisorDashboardApiController extends Controller
             $meta['farm_name'] = null;
             $meta['service_name'] = $meta['service_name'] ?: null;
         }
+        if ($meta['farm_name'] !== null && preg_match('/^\[SHOP-ORDER:\s*\d+\]$/i', (string) $meta['farm_name'])) {
+            $meta['farm_name'] = null;
+        }
 
         $order = $visit->order;
         if (! $order) {
@@ -1878,12 +1902,17 @@ class SupervisorDashboardApiController extends Controller
             $item = $order->items()->with('product:id,name,job_duration')->orderBy('id')->first();
         }
 
-        $productName = trim((string) ($item?->product?->name ?? ''));
+        $productName = trim((string) ($item?->product_name ?? $item?->product?->name ?? ''));
         if (($meta['farm_name'] === null || $meta['farm_name'] === '') && $productName !== '') {
             $meta['farm_name'] = $productName;
         }
-        if (($meta['service_name'] === null || $meta['service_name'] === '') && $productName !== '') {
-            $meta['service_name'] = 'Order Service';
+        if ($meta['service_name'] === null || $meta['service_name'] === '') {
+            $productDescription = trim(strip_tags((string) ($item?->product?->description ?? '')));
+            if ($productDescription !== '') {
+                $meta['service_name'] = $productDescription;
+            } elseif ($productName !== '' && strcasecmp($productName, (string) ($meta['farm_name'] ?? '')) !== 0) {
+                $meta['service_name'] = $productName;
+            }
         }
 
         $city = trim((string) ($ship['city'] ?? $order->guest_city ?? ''));
@@ -1932,6 +1961,133 @@ class SupervisorDashboardApiController extends Controller
         }
 
         return $meta;
+    }
+
+    private function resolveVisitLinkedOrderItem(Visit $visit, ?Order $order): ?OrderItem
+    {
+        if ($visit->relationLoaded('orderItem') && $visit->orderItem) {
+            return $visit->orderItem;
+        }
+        if (! $order) {
+            return null;
+        }
+        if ($visit->order_item_id) {
+            $match = $order->items->firstWhere('id', (int) $visit->order_item_id);
+            if ($match instanceof OrderItem) {
+                return $match;
+            }
+        }
+
+        $first = $order->items->sortBy('id')->first();
+
+        return $first instanceof OrderItem ? $first : null;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function mapAssignmentProductForApi(?Product $product, ?OrderItem $item = null): ?array
+    {
+        if (! $product && $item) {
+            $name = trim((string) ($item->product_name ?? ''));
+            if ($name === '') {
+                return null;
+            }
+
+            return [
+                'id' => $item->product_id,
+                'name' => $name,
+                'description' => null,
+                'image_url' => null,
+                'job_duration' => null,
+                'estimated_arrival' => null,
+                'sku' => null,
+                'type' => null,
+            ];
+        }
+        if (! $product) {
+            return null;
+        }
+
+        $product->loadMissing('primaryImage');
+
+        $imagePath = null;
+        if ($product->relationLoaded('primaryImage') && $product->primaryImage?->image_path) {
+            $imagePath = $product->primaryImage->image_path;
+        } elseif (! empty($product->image)) {
+            $imagePath = $product->image;
+        }
+
+        $name = trim((string) ($item?->product_name ?? $product->name ?? ''));
+
+        return [
+            'id' => $product->id,
+            'name' => $name !== '' ? $name : $product->name,
+            'description' => $product->description,
+            'image_url' => $imagePath
+                ? (ProductImage::buildThumbUrl($imagePath, 192) ?? ProductImage::buildFullUrl($imagePath))
+                : null,
+            'job_duration' => $product->job_duration,
+            'estimated_arrival' => $product->estimated_arrival,
+            'sku' => $product->sku,
+            'type' => $product->type ?? $product->product_type ?? null,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function mapAssignmentOrderItemForApi(OrderItem $item): array
+    {
+        $item->loadMissing('product.primaryImage');
+        $productPayload = $this->mapAssignmentProductForApi($item->product, $item);
+
+        return array_merge([
+            'id' => $item->id,
+            'product_id' => $item->product_id,
+            'name' => trim((string) ($item->product_name ?? $productPayload['name'] ?? 'Service')),
+            'quantity' => (int) $item->quantity,
+            'price' => (float) $item->price,
+            'subtotal' => (float) $item->subtotal,
+            'booking_date' => $item->booking_date?->toDateString(),
+            'booking_slot' => $item->booking_slot,
+            'product' => $productPayload,
+        ], ServiceAreaPricing::orderItemApiFields($item));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function mapAssignmentOrderForApi(Order $order, ?Visit $visit = null): array
+    {
+        $order->loadMissing(['user', 'shippingAddress', 'items.product.primaryImage']);
+
+        $items = $order->items
+            ->sortBy('id')
+            ->values()
+            ->map(fn (OrderItem $item) => $this->mapAssignmentOrderItemForApi($item))
+            ->all();
+
+        return [
+            'id' => $order->id,
+            'order_number' => $order->publicOrderNumber(),
+            'order_number_short' => $order->publicOrderNumberDigits(),
+            'order_status' => $order->order_status,
+            'payment_status' => $order->payment_status,
+            'payment_method' => $order->payment_method,
+            'total_amount' => $order->total_amount !== null ? (float) $order->total_amount : null,
+            'subtotal_amount' => $order->subtotal_amount !== null ? (float) $order->subtotal_amount : null,
+            'shipping_amount' => $order->shipping_amount !== null ? (float) $order->shipping_amount : null,
+            'tax_amount' => $order->tax_amount !== null ? (float) $order->tax_amount : null,
+            'instant_order_fee' => $order->instant_order_fee !== null ? (float) $order->instant_order_fee : null,
+            'currency' => strtoupper((string) config('shop.currency', 'AED')),
+            'special_instructions' => $order->special_instructions,
+            'created_at' => $order->created_at?->toIso8601String(),
+            'paid_at' => $order->paid_at?->toIso8601String(),
+            'shipping_address' => $order->getShippingAddressForApi(),
+            'order_item_id' => $visit?->order_item_id ? (int) $visit->order_item_id : null,
+            'items' => $items,
+        ];
     }
 
     private function parseVisitMetaFromNotes(string $notes, ?int $visitOrderId = null): array

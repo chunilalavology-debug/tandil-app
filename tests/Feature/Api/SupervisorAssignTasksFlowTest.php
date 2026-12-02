@@ -3,6 +3,10 @@
 namespace Tests\Feature\Api;
 
 use App\Models\Area;
+use App\Models\Category;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Product;
 use App\Models\Visit;
 use App\Models\User;
 use Carbon\Carbon;
@@ -175,6 +179,69 @@ class SupervisorAssignTasksFlowTest extends TestCase
         $this->assertSame('pending', $visitReject->status);
         $this->assertNull($visitReject->technician_id);
         $this->assertNotNull($visitReject->escalated_at);
+    }
+
+    public function test_assignment_detail_includes_linked_order_and_product(): void
+    {
+        $supervisor = User::factory()->create(['role' => 'supervisor', 'email' => 'sup-order-detail@example.com']);
+        $supervisor->role = 'supervisor';
+        $supervisor->save();
+        $this->assignRoleIfAvailable($supervisor, 'supervisor');
+
+        $area = Area::factory()->create([
+            'name' => 'Abu Dhabi Central',
+            'location' => 'Abu Dhabi',
+            'is_active' => true,
+        ]);
+        $area->supervisors()->attach($supervisor->id);
+
+        $product = Product::factory()->create([
+            'category_id' => Category::factory()->create()->id,
+            'name' => 'Farm Inspection Service',
+            'description' => 'معاينة المزرعة',
+            'job_duration' => '60 minutes',
+            'status' => 'active',
+        ]);
+
+        $order = Order::factory()->create([
+            'order_status' => 'processing',
+            'payment_status' => 'paid',
+            'total_amount' => 199.50,
+            'guest_email' => 'buyer@example.com',
+            'guest_full_name' => 'Buyer Name',
+            'guest_phone' => '+971501112233',
+            'guest_city' => 'Abu Dhabi',
+        ]);
+
+        $orderItem = OrderItem::factory()->create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'quantity' => 1,
+            'price' => 199.50,
+            'subtotal' => 199.50,
+        ]);
+
+        $visit = Visit::create([
+            'order_id' => $order->id,
+            'order_item_id' => $orderItem->id,
+            'supervisor_id' => $supervisor->id,
+            'area_id' => $area->id,
+            'technician_id' => null,
+            'status' => 'pending',
+            'notes' => '[SHOP-ORDER:'.$order->id.']',
+            'price' => 199.50,
+            'scheduled_date' => Carbon::today()->toDateString(),
+        ]);
+
+        $detail = $this->actingAs($supervisor, 'sanctum')
+            ->getJson('/api/supervisor/assignments/'.$visit->id);
+        $detail->assertOk()->assertJsonPath('success', true);
+        $detail->assertJsonPath('data.product.name', $product->name);
+        $detail->assertJsonPath('data.order.id', $order->id);
+        $detail->assertJsonPath('data.order.items.0.product.name', $product->name);
+        $detail->assertJsonPath('data.title', $product->name);
+        $detail->assertJsonPath('data.service_name', $product->description);
     }
 }
 
