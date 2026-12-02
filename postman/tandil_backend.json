@@ -1,10 +1,10 @@
 {
   "info": {
         "name": "Tandil Backend v6.3.8",
-        "description": "Tandil Backend API. Env: base_url, token, vendor_id, product_id.\n\nHierarchy: main folders (Client Dashboard, Admin Dashboard, …) → subfolders → APIs.\n\n**v6.3.9:** Supervisor **PUT** `/api/supervisor/reports/{id}` — `notes` (supervisor_notes), `recommendations[]`; GET report returns `recommendation_options`. Admin supervisor PUT adds `recommendations[]`.\n\n**v6.3.8:** Admin technician/supervisor report PUT — `status`, `notes`, `before_photo`, `after_photo` (JSON or form-data).\n\n**v6.3.7:** Admin edit technician/supervisor reports — full form-data (notes, checklist, recommendations, products, visit_status, before/after photos, delete_photo_ids). GET `/reports` exposes `technician_edit` / `supervisor_edit` field catalogs.\n\n**v6.3.6:** Admin order Reports tab — PATCH `/status`, PUT `/reports/technician` & `/reports/supervisor`, POST `/reports/send-to-client`; GET `/reports` adds `service_status`, `admin_actions`, `context`.\n\n**v6.3.5:** Admin mobile orders — `GET /api/admin/orders/{id}`, `/track`, `/reports`; `GET .../dashboard/order-statistics/orders` rows include `actions.overview|tracking|reports`. Admin notifications inbox defaults to **self** (omit `scope`); cross-user lists use `?scope=statistics|all_users|delivery` (broadcasts deduped by `meta.broadcast_id` on statistics). Vendor `POST /api/vendor/auth/register` accepts optional push fields (`token` / `expo_push_token`, `platform`, `device_id`) → `device_push_tokens` before approval lifecycle push.\n\n**v6.3.4:** Expo Android — register `ExponentPushToken[...]` with `platform: android`; Laravel sends via exp.host (no server FCM keys). Optional `EXPO_ANDROID_CHANNEL_ID=tandil_default`.\n\n**v6.3.3:** `POST /api/auth/device-token` — only `token` is required; `platform` recommended. Postman examples omit optional `device_id`, `app_version`, `locale`.\n\n**v6.3.2:** Expo push — `ExponentPushToken[...]` on `device_push_tokens` is sent via `https://exp.host/--/api/v2/push/send` (not direct APNs). When a client order becomes **paid**, all **admin** users get DB notification `type: new_paid_order` + push to their tokens. Native iOS hex tokens still use APNs. Env: `EXPO_PUSH_ENABLED`, optional `EXPO_ACCESS_TOKEN`.\n\n**v6.3.1:** Device push tokens — POST/DELETE `/api/auth/device-token` and `/api/user/device-token`. Push tap data: `type`, `order_id`, `visit_id`, `subscription_id` (no `notification_id`).\n\n**v6.3.0:** Vendor/admin **service-pricing multiselect** — `enable_fixed_price`, `enable_per_m2`, `fixed_price`, `per_m2_price` (+ GET `area_pricing_settings`, `price_per_m2`). Legacy single-mode: `pricing_type` + `price`. Shop product detail: `pricing_type` multi + `price_per_m2` / breakdown. Cart: `area_pricing_mode` (`fixed`|`per_m2`) when both enabled.\n\n**v6.2.1:** Admin vendor pricing split `/pricing/service` + `/pricing/tree-palm`.\n\nAfter adding APIs: append in the correct subfolder, then optionally run:\n  php scripts/force_sort_postman_collection.php\n  php scripts/smoke_postman_number_order.php\n\nLAST_SORTED_AT: 2026-10-27T00:00:00Z\nCOLLECTION_ID: 298aa033-ad49-476b-96e3-9deff814dc55",
+        "description": "Tandil Backend API. Env: base_url, token, vendor_id, product_id.\n\nHierarchy: main folders (Client Dashboard, Admin Dashboard, …) → subfolders → APIs.\n\n**v6.4.0:** Admin PUT `.../reports/technician` and `.../reports/supervisor` — **no `status`** in body (use PATCH order status + POST send-to-client). Technician: `notes`, photos. Supervisor: `notes`, `recommendations[]`, photos.\n\n**v6.3.9:** Supervisor **PUT** `/api/supervisor/reports/{id}` — `notes`, `recommendations[]`.\n\n**v6.3.8:** Admin report PUT — `notes`, `before_photo`, `after_photo`.\n\n**v6.3.7:** Admin edit technician/supervisor reports — full form-data (notes, checklist, recommendations, products, visit_status, before/after photos, delete_photo_ids). GET `/reports` exposes `technician_edit` / `supervisor_edit` field catalogs.\n\n**v6.3.6:** Admin order Reports tab — PATCH `/status`, PUT `/reports/technician` & `/reports/supervisor`, POST `/reports/send-to-client`; GET `/reports` adds `service_status`, `admin_actions`, `context`.\n\n**v6.3.5:** Admin mobile orders — `GET /api/admin/orders/{id}`, `/track`, `/reports`; `GET .../dashboard/order-statistics/orders` rows include `actions.overview|tracking|reports`. Admin notifications inbox defaults to **self** (omit `scope`); cross-user lists use `?scope=statistics|all_users|delivery` (broadcasts deduped by `meta.broadcast_id` on statistics). Vendor `POST /api/vendor/auth/register` accepts optional push fields (`token` / `expo_push_token`, `platform`, `device_id`) → `device_push_tokens` before approval lifecycle push.\n\n**v6.3.4:** Expo Android — register `ExponentPushToken[...]` with `platform: android`; Laravel sends via exp.host (no server FCM keys). Optional `EXPO_ANDROID_CHANNEL_ID=tandil_default`.\n\n**v6.3.3:** `POST /api/auth/device-token` — only `token` is required; `platform` recommended. Postman examples omit optional `device_id`, `app_version`, `locale`.\n\n**v6.3.2:** Expo push — `ExponentPushToken[...]` on `device_push_tokens` is sent via `https://exp.host/--/api/v2/push/send` (not direct APNs). When a client order becomes **paid**, all **admin** users get DB notification `type: new_paid_order` + push to their tokens. Native iOS hex tokens still use APNs. Env: `EXPO_PUSH_ENABLED`, optional `EXPO_ACCESS_TOKEN`.\n\n**v6.3.1:** Device push tokens — POST/DELETE `/api/auth/device-token` and `/api/user/device-token`. Push tap data: `type`, `order_id`, `visit_id`, `subscription_id` (no `notification_id`).\n\n**v6.3.0:** Vendor/admin **service-pricing multiselect** — `enable_fixed_price`, `enable_per_m2`, `fixed_price`, `per_m2_price` (+ GET `area_pricing_settings`, `price_per_m2`). Legacy single-mode: `pricing_type` + `price`. Shop product detail: `pricing_type` multi + `price_per_m2` / breakdown. Cart: `area_pricing_mode` (`fixed`|`per_m2`) when both enabled.\n\n**v6.2.1:** Admin vendor pricing split `/pricing/service` + `/pricing/tree-palm`.\n\nAfter adding APIs: append in the correct subfolder, then optionally run:\n  php scripts/force_sort_postman_collection.php\n  php scripts/smoke_postman_number_order.php\n\nLAST_SORTED_AT: 2026-10-27T00:00:00Z\nCOLLECTION_ID: 298aa033-ad49-476b-96e3-9deff814dc55",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
         "_exporter_id": "tandil-safe-298aa033",
-        "version": "6.3.9",
+        "version": "6.4.0",
         "_postman_id": "298aa033-ad49-476b-96e3-9deff814dc55"
   },
   "item": [
@@ -11610,12 +11610,6 @@
                                             "type": "text"
                                         },
                                         {
-                                            "key": "status",
-                                            "value": "pending",
-                                            "description": "draft | pending | approved | rejected",
-                                            "type": "text"
-                                        },
-                                        {
                                             "key": "before_photo",
                                             "type": "file",
                                             "src": [],
@@ -11643,7 +11637,7 @@
                                         "technician"
                                     ]
                                 },
-                                "description": "PUT /api/admin/orders/{id}/reports/technician — **Only** `status`, `notes`, `before_photo`, `after_photo` (form-data or JSON without files). GET .../reports → `technician_edit.body_keys`."
+                                "description": "PUT /api/admin/orders/{id}/reports/technician — `notes`, optional `before_photo` / `after_photo` (form-data or JSON). No `status`. Service status: PATCH .../status. GET .../reports → `technician_edit.body_keys`."
                             }
                         },
                         {
@@ -11667,12 +11661,6 @@
                                             "key": "notes",
                                             "value": "Admin verified field work.",
                                             "description": "Saved to supervisor_notes",
-                                            "type": "text"
-                                        },
-                                        {
-                                            "key": "status",
-                                            "value": "approved",
-                                            "description": "pending | finalized | approved | sent_to_client | rejected",
                                             "type": "text"
                                         },
                                         {
@@ -11714,7 +11702,7 @@
                                         "supervisor"
                                     ]
                                 },
-                                "description": "PUT /api/admin/orders/{id}/reports/supervisor — `notes` (→ supervisor_notes), `recommendations[]`, `status`, optional `before_photo` / `after_photo`. JSON: `\"recommendations\": [\"Needs Fertilizer\", \"Needs Watering\"]`. GET .../reports → `supervisor_edit` + `recommendation_options`. Use **12. Send to Client** to release."
+                                "description": "PUT /api/admin/orders/{id}/reports/supervisor — `notes`, `recommendations[]`, optional photos. No `status`. Release to client: **12. Send to Client**. GET .../reports → `supervisor_edit`."
                             }
                         },
                         {

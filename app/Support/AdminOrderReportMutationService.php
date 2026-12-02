@@ -10,7 +10,6 @@ use App\Services\VisitPhotoService;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\ValidationException;
 
 final class AdminOrderReportMutationService
 {
@@ -47,14 +46,6 @@ final class AdminOrderReportMutationService
             $report->technician_notes = $data['notes'];
         }
 
-        if (! empty($data['status'])) {
-            $report->status = (string) $data['status'];
-            if ((string) $data['status'] === 'approved') {
-                $report->approved_by = $admin->id;
-                $report->approved_at = now();
-            }
-        }
-
         $report->save();
         $this->applyBeforeAfterPhotos($visit, $request);
 
@@ -80,20 +71,10 @@ final class AdminOrderReportMutationService
             $report->supervisor_id = $visit->supervisor_id;
         }
 
-        $status = $sendToClient ? 'sent_to_client' : ($data['status'] ?? null);
-        if ($status !== null) {
-            $normalized = $status === 'finalized' ? 'approved' : $status;
-            $report->status = $normalized;
-            if (in_array($normalized, ['approved', 'sent_to_client'], true)) {
-                $report->approved_by = $admin->id;
-                $report->approved_at = now();
-            }
-        }
-
         $report->save();
         $this->applyBeforeAfterPhotos($visit, $request);
 
-        if ($sendToClient || $report->status === 'sent_to_client') {
+        if ($sendToClient) {
             $this->deliverReportToClient($order, $visit->fresh(['photos', 'report']), $report);
         }
 
@@ -106,7 +87,7 @@ final class AdminOrderReportMutationService
     }
 
     /**
-     * @return array{notes?: string, status?: string, recommendations?: list<string>}
+     * @return array{notes?: string, recommendations?: list<string>}
      */
     private function validateSimpleReportBody(Request $request, bool $forSupervisor): array
     {
@@ -119,18 +100,11 @@ final class AdminOrderReportMutationService
         ];
 
         if ($forSupervisor) {
-            $rules['status'] = 'nullable|string|in:pending,finalized,approved,sent_to_client,rejected';
             $rules['recommendations'] = 'nullable|array';
             $rules['recommendations.*'] = 'nullable|string|max:255';
-        } else {
-            $rules['status'] = 'nullable|string|in:draft,pending,approved,rejected';
         }
 
-        try {
-            return Validator::make($request->all(), $rules)->validate();
-        } catch (ValidationException $e) {
-            throw $e;
-        }
+        return Validator::make($request->all(), $rules)->validate();
     }
 
     private function applyBeforeAfterPhotos(Visit $visit, Request $request): void

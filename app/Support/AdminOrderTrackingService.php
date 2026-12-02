@@ -128,10 +128,9 @@ final class AdminOrderTrackingService
         return [
             'method' => 'PUT',
             'content_types' => ['application/json', 'multipart/form-data'],
-            'body_keys' => ['status', 'notes', 'before_photo', 'after_photo'],
+            'body_keys' => ['notes', 'before_photo', 'after_photo'],
             'fields' => [
                 'notes' => 'string — saved to technician_notes',
-                'status' => 'draft|pending|approved|rejected',
                 'before_photo' => 'file (optional)',
                 'after_photo' => 'file (optional)',
             ],
@@ -150,12 +149,11 @@ final class AdminOrderTrackingService
         return [
             'method' => 'PUT',
             'content_types' => ['application/json', 'multipart/form-data'],
-            'body_keys' => ['status', 'notes', 'recommendations', 'before_photo', 'after_photo'],
+            'body_keys' => ['notes', 'recommendations', 'before_photo', 'after_photo'],
             'fields' => [
                 'notes' => 'string — saved to supervisor_notes',
                 'recommendations' => 'array of strings — e.g. Needs Fertilizer, Needs Watering (see recommendation_options)',
                 'recommendation_options' => SupervisorReportRecommendations::optionsForApi(),
-                'status' => 'pending|finalized|approved|sent_to_client|rejected',
                 'before_photo' => 'file (optional)',
                 'after_photo' => 'file (optional)',
             ],
