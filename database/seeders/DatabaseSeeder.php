@@ -10,33 +10,20 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database.
+     * Default `php artisan db:seed` does NOT run destructive seeders (no user/vendor/product wipes).
+     *
+     * Run only what you need, for example:
+     *   php artisan db:seed --class=SafeAppendServiceOrderSeeder
+     *   php artisan db:seed --class=AdminAbuDhabiBananaOrderSeeder
+     *
+     * AVOID on shared/staging DB:
+     *   FixedUsersOnlySeeder, CustomUsersSeeder, ServicesCategoriesAndProductsSeeder,
+     *   SampleDataSeeder, ResetVisitsAndSeedDummyJobsSeeder, VendorDemoOrdersCleanupSeeder
      */
     public function run(): void
     {
-        $this->command->info('========================================');
-        $this->command->info('Starting Database Seeding');
-        $this->command->info('========================================');
-        $this->command->info('');
-
-        // Roles + only the 6 fixed users (admin, client1, technician1, supervisor1, areamanager1, hr1) + dummy data for client1
-        $this->call([
-            RoleSeeder::class,
-            RolePermissionSeeder::class,
-            FixedUsersOnlySeeder::class,
-            VendorTypeAndEmirateSeeder::class,
-            ContractorRegistrationConfigSeeder::class,
-            SubscriptionAndReportDummySeeder::class,
-            ServicesCategoriesAndProductsSeeder::class,
-            ExclusiveOfferSeeder::class,
-            DemoCouponsSeeder::class,
-            DummySupervisorAssignedTasksSeeder::class, // Temporary demo data for technician task assignment screens
-            LocalizedArticleSeeder::class,
-        ]);
-
-        $this->command->info('');
-        $this->command->info('========================================');
-        $this->command->info('Database Seeding Completed!');
-        $this->command->info('========================================');
+        $this->command->warn('DatabaseSeeder: no automatic seeders (data-safe default).');
+        $this->command->info('To add one order without deleting anything:');
+        $this->command->info('  php artisan db:seed --class=SafeAppendServiceOrderSeeder');
     }
 }
