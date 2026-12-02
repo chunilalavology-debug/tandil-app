@@ -46,7 +46,7 @@ class AdminOrderReportActionsController extends Controller
             return ApiResponse::error(AdminOrderRouteResolver::notFoundMessage(), 404);
         }
 
-        $report = $this->mutations->updateTechnicianReport($order, $request->all(), $request->user());
+        $report = $this->mutations->updateTechnicianReport($order, $request, $request->user());
 
         return ApiResponse::success('Technician report updated successfully.', [
             'report_id' => $report->id,
@@ -61,7 +61,7 @@ class AdminOrderReportActionsController extends Controller
             return ApiResponse::error(AdminOrderRouteResolver::notFoundMessage(), 404);
         }
 
-        $report = $this->mutations->updateSupervisorReport($order, $request->all(), $request->user(), false);
+        $report = $this->mutations->updateSupervisorReport($order, $request, $request->user(), false);
 
         return ApiResponse::success('Supervisor report updated successfully.', [
             'report_id' => $report->id,
@@ -77,7 +77,7 @@ class AdminOrderReportActionsController extends Controller
             return ApiResponse::error(AdminOrderRouteResolver::notFoundMessage(), 404);
         }
 
-        $report = $this->mutations->updateSupervisorReport($order, $request->all(), $request->user(), true);
+        $report = $this->mutations->updateSupervisorReport($order, $request, $request->user(), true);
 
         return ApiResponse::success('Report sent to client successfully.', [
             'report_id' => $report->id,

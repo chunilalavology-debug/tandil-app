@@ -16,6 +16,7 @@ class Report extends Model
         'supervisor_notes',
         'notes',
         'recommendations',
+        'task_checklist',
         'recommended_products',
         'status',
         'approved_by',
@@ -24,6 +25,7 @@ class Report extends Model
 
     protected $casts = [
         'recommendations' => 'array',
+        'task_checklist' => 'array',
         'recommended_products' => 'array',
         'approved_at' => 'datetime'
     ];

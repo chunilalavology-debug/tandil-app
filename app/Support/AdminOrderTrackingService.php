@@ -115,6 +115,67 @@ final class AdminOrderTrackingService
                 'send_to_client' => 'POST /api/admin/orders/'.$orderId.'/reports/send-to-client',
             ],
             'admin_hint' => 'Admin can edit technician/supervisor remarks, update service order status, and send the final report to the client.',
+            'technician_edit' => $this->technicianEditMeta($report, $visit),
+            'supervisor_edit' => $this->supervisorEditMeta($report, $visit),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function technicianEditMeta(?Report $report, ?Visit $visit): array
+    {
+        return [
+            'method' => 'PUT',
+            'content_types' => ['application/json', 'multipart/form-data'],
+            'fields' => [
+                'technician_notes' => 'string — field notes (text)',
+                'notes' => 'string — optional combined notes',
+                'status' => 'draft|pending|approved|rejected',
+                'recommendations' => 'string[] or JSON array',
+                'recommended_products' => 'int[] product ids',
+                'task_checklist' => 'JSON array of {label, completed}',
+                'visit_status' => 'pending|accepted|in_progress|completed — optional visit sync',
+                'before_photo' => 'file — single before image',
+                'after_photo' => 'file — single after image',
+                'before_photos[]' => 'file[] — add multiple before images',
+                'after_photos[]' => 'file[] — add multiple after images',
+                'delete_photo_ids' => 'int[] — remove visit photo ids',
+            ],
+            'context' => [
+                'report_id' => $report?->id,
+                'visit_id' => $visit?->id,
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function supervisorEditMeta(?Report $report, ?Visit $visit): array
+    {
+        return [
+            'method' => 'PUT',
+            'content_types' => ['application/json', 'multipart/form-data'],
+            'fields' => [
+                'technician_notes' => 'string — editable from supervisor review screen',
+                'supervisor_notes' => 'string',
+                'notes' => 'string',
+                'recommendations' => 'string[] or JSON array',
+                'recommended_products' => 'int[]',
+                'task_checklist' => 'JSON array of {label, completed}',
+                'status' => 'pending|finalized|approved|sent_to_client|rejected',
+                'send_to_client' => 'boolean — or use POST .../send-to-client',
+                'before_photo' => 'file',
+                'after_photo' => 'file',
+                'before_photos[]' => 'file[]',
+                'after_photos[]' => 'file[]',
+                'delete_photo_ids' => 'int[]',
+            ],
+            'context' => [
+                'report_id' => $report?->id,
+                'visit_id' => $visit?->id,
+            ],
         ];
     }
 
@@ -506,7 +567,7 @@ final class AdminOrderTrackingService
             $base['after_photos'] = $photos->where('type', 'after')->map(fn ($p) => $photoService->toApiItem($p))->values()->all();
             $base['field_photos'] = $photos->map(fn ($p) => $photoService->toApiItem($p))->values()->all();
         }
-        $base['task_checklist'] = $this->taskChecklist($visit, $base);
+        $base['task_checklist'] = $this->taskChecklist($visit, $base, $report);
         $base['attachments'] = [];
         $base['status'] = $report->status;
         $base['submitted_at'] = $this->ts($report->created_at);
@@ -518,8 +579,18 @@ final class AdminOrderTrackingService
      * @param  array<string, mixed>  $reportPayload
      * @return list<array{label:string, completed:bool}>
      */
-    private function taskChecklist(?Visit $visit, array $reportPayload): array
+    private function taskChecklist(?Visit $visit, array $reportPayload, ?Report $report = null): array
     {
+        $stored = $report?->task_checklist;
+        if (is_array($stored) && $stored !== []) {
+            return array_values(array_map(static function ($row) {
+                return [
+                    'label' => (string) ($row['label'] ?? ''),
+                    'completed' => (bool) ($row['completed'] ?? false),
+                ];
+            }, $stored));
+        }
+
         $before = count($reportPayload['before_photos'] ?? []) > 0;
         $after = count($reportPayload['after_photos'] ?? []) > 0;
 
