@@ -103,32 +103,28 @@ class AdminOrderReportEditApiTest extends TestCase
         Storage::fake('public');
 
         $this->putJson('/api/admin/orders/'.$order->id.'/reports/technician', [
-            'technician_notes' => 'Admin edited technician remarks.',
+            'notes' => 'Admin edited technician remarks.',
             'status' => 'pending',
-            'task_checklist' => [
-                ['label' => 'Before photos captured', 'completed' => true],
-            ],
-            'recommendations' => ['Needs follow-up in 14 days'],
         ], $headers)
             ->assertOk()
             ->assertJsonPath('data.reports_screen.technician_field_report.technician_notes', 'Admin edited technician remarks.');
 
         $this->put('/api/admin/orders/'.$order->id.'/reports/technician', [
-            'technician_notes' => 'With before photo',
+            'notes' => 'With before photo',
         ], array_merge($headers, [
             'before_photo' => UploadedFile::fake()->image('before.jpg'),
         ]))
             ->assertOk();
 
         $this->putJson('/api/admin/orders/'.$order->id.'/reports/supervisor', [
-            'supervisor_notes' => 'Admin verified quality.',
+            'notes' => 'Admin verified quality.',
             'status' => 'approved',
         ], $headers)
             ->assertOk()
             ->assertJsonPath('data.status', 'approved');
 
         $this->postJson('/api/admin/orders/'.$order->id.'/reports/send-to-client', [
-            'supervisor_notes' => 'Released to client.',
+            'notes' => 'Released to client.',
         ], $headers)
             ->assertOk()
             ->assertJsonPath('data.status', 'sent_to_client')
