@@ -40,7 +40,7 @@ final class AdminOrderReportMutationService
         $report = $this->requireReport($order);
         $visit = $this->requireVisit($order);
 
-        $data = $this->validateSimpleReportBody($request, forSupervisor: false);
+        $data = $this->validateTechnicianReportBody($request);
 
         if (array_key_exists('notes', $data)) {
             $report->technician_notes = $data['notes'];
@@ -57,15 +57,9 @@ final class AdminOrderReportMutationService
         $report = $this->requireReport($order);
         $visit = $this->requireVisit($order);
 
-        $data = $this->validateSimpleReportBody($request, forSupervisor: true);
+        $data = $this->validateSupervisorReportBody($request);
 
-        if (array_key_exists('notes', $data)) {
-            $report->supervisor_notes = $data['notes'];
-        }
-
-        if (array_key_exists('recommendations', $data)) {
-            $report->recommendations = SupervisorReportRecommendations::normalizeSelected($data['recommendations']);
-        }
+        $this->applySupervisorReportFields($report, $request, $data);
 
         if (! $report->supervisor_id && $visit->supervisor_id) {
             $report->supervisor_id = $visit->supervisor_id;
@@ -75,7 +69,7 @@ final class AdminOrderReportMutationService
         $this->applyBeforeAfterPhotos($visit, $request);
 
         if ($sendToClient) {
-            $this->deliverReportToClient($order, $visit->fresh(['photos', 'report']), $report);
+            $this->deliverReportToClient($order, $visit->fresh(['photos', 'report']), $report, $admin);
         }
 
         return $report->fresh(['visit.photos']);
@@ -87,24 +81,77 @@ final class AdminOrderReportMutationService
     }
 
     /**
-     * @return array{notes?: string, recommendations?: list<string>}
+     * @return array{notes?: string, supervisor_notes?: string, recommendations?: list<string>, recommended_products?: list<int>}
      */
-    private function validateSimpleReportBody(Request $request, bool $forSupervisor): array
+    private function validateSupervisorReportBody(Request $request): array
     {
         $imageRule = 'nullable|file|image|mimes:jpeg,png,jpg,gif,webp|max:25600';
 
-        $rules = [
+        return Validator::make($request->all(), [
+            'notes' => 'nullable|string|max:10000',
+            'supervisor_notes' => 'nullable|string|max:10000',
+            'recommendations' => 'nullable|array',
+            'recommendations.*' => 'nullable|string|max:255',
+            'recommended_products' => 'nullable|array',
+            'recommended_products.*' => 'nullable|integer|exists:products,id',
+            'before_photo' => $imageRule,
+            'after_photo' => $imageRule,
+        ])->validate();
+    }
+
+    /**
+     * @param  array{notes?: string, supervisor_notes?: string, recommendations?: list<string>, recommended_products?: list<int>}  $data
+     */
+    private function applySupervisorReportFields(Report $report, Request $request, array $data): void
+    {
+        if (array_key_exists('supervisor_notes', $data)) {
+            $report->supervisor_notes = $data['supervisor_notes'];
+        } elseif (array_key_exists('notes', $data)) {
+            $report->supervisor_notes = $data['notes'];
+        }
+
+        if (array_key_exists('recommendations', $data)) {
+            $report->recommendations = SupervisorReportRecommendations::normalizeSelected($data['recommendations']);
+        }
+
+        if ($request->has('recommended_products')) {
+            $report->recommended_products = $this->normalizeRecommendedProductIds($request->input('recommended_products'));
+        }
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function normalizeRecommendedProductIds(mixed $raw): array
+    {
+        if (is_string($raw) && trim($raw) !== '') {
+            $decoded = json_decode(trim($raw), true);
+            if (is_array($decoded)) {
+                $raw = $decoded;
+            } else {
+                $raw = array_map('trim', explode(',', $raw));
+            }
+        }
+
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map('intval', $raw), fn ($id) => $id > 0));
+    }
+
+    /**
+     * @return array{notes?: string}
+     */
+    private function validateTechnicianReportBody(Request $request): array
+    {
+        $imageRule = 'nullable|file|image|mimes:jpeg,png,jpg,gif,webp|max:25600';
+
+        return Validator::make($request->all(), [
             'notes' => 'nullable|string|max:10000',
             'before_photo' => $imageRule,
             'after_photo' => $imageRule,
-        ];
-
-        if ($forSupervisor) {
-            $rules['recommendations'] = 'nullable|array';
-            $rules['recommendations.*'] = 'nullable|string|max:255';
-        }
-
-        return Validator::make($request->all(), $rules)->validate();
+        ])->validate();
     }
 
     private function applyBeforeAfterPhotos(Visit $visit, Request $request): void
@@ -116,9 +163,11 @@ final class AdminOrderReportMutationService
         }
     }
 
-    private function deliverReportToClient(Order $order, Visit $visit, Report $report): void
+    private function deliverReportToClient(Order $order, Visit $visit, Report $report, User $actor): void
     {
         $report->status = 'sent_to_client';
+        $report->approved_by = $actor->id;
+        $report->approved_at = now();
         $report->save();
 
         $this->orderReports->releasePhotosToClient($visit);

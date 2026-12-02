@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Support\AdminOrderReportMutationService;
 use App\Support\AdminOrderRouteResolver;
 use App\Support\AdminOrderTrackingService;
+use App\Support\OrderClientReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -78,10 +79,14 @@ class AdminOrderReportActionsController extends Controller
         }
 
         $report = $this->mutations->updateSupervisorReport($order, $request, $request->user(), true);
+        $report->load(['visit.photos', 'visit.technician', 'supervisor']);
+
+        $clientReport = app(OrderClientReportService::class)->formatReportForClient($report);
 
         return ApiResponse::success('Report sent to client successfully.', [
             'report_id' => $report->id,
             'status' => $report->status,
+            'client_report' => $clientReport,
             'reports_screen' => $this->tracking->reports($order->fresh()),
         ]);
     }

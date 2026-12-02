@@ -117,6 +117,7 @@ final class AdminOrderTrackingService
             'admin_hint' => 'Admin can edit technician/supervisor remarks, update service order status, and send the final report to the client.',
             'technician_edit' => $this->technicianEditMeta($report, $visit),
             'supervisor_edit' => $this->supervisorEditMeta($report, $visit),
+            'send_to_client' => $this->sendToClientMeta($report, $visit),
         ];
     }
 
@@ -149,13 +150,61 @@ final class AdminOrderTrackingService
         return [
             'method' => 'PUT',
             'content_types' => ['application/json', 'multipart/form-data'],
-            'body_keys' => ['notes', 'recommendations', 'before_photo', 'after_photo'],
+            'body_keys' => ['notes', 'supervisor_notes', 'recommendations', 'recommended_products', 'before_photo', 'after_photo'],
             'fields' => [
-                'notes' => 'string — saved to supervisor_notes',
-                'recommendations' => 'array of strings — e.g. Needs Fertilizer, Needs Watering (see recommendation_options)',
+                'notes' => 'string — alias for supervisor_notes',
+                'supervisor_notes' => 'string',
+                'recommendations' => 'array of strings — e.g. Needs Fertilizer (see recommendation_options)',
                 'recommendation_options' => SupervisorReportRecommendations::optionsForApi(),
+                'recommended_products' => 'array of product ids — client sees name/price in report',
                 'before_photo' => 'file (optional)',
                 'after_photo' => 'file (optional)',
+            ],
+            'context' => [
+                'report_id' => $report?->id,
+                'visit_id' => $visit?->id,
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function sendToClientMeta(?Report $report, ?Visit $visit): array
+    {
+        return [
+            'method' => 'POST',
+            'content_types' => ['application/json', 'multipart/form-data'],
+            'body_keys' => [
+                'notes',
+                'supervisor_notes',
+                'recommendations',
+                'recommended_products',
+                'before_photo',
+                'after_photo',
+            ],
+            'fields' => [
+                'notes' => 'string — alias for supervisor_notes (saved before release)',
+                'supervisor_notes' => 'string',
+                'recommendations' => 'array — same as supervisor finalize (Needs Fertilizer, …)',
+                'recommendation_options' => SupervisorReportRecommendations::optionsForApi(),
+                'recommended_products' => 'array of product ids',
+                'before_photo' => 'file (optional)',
+                'after_photo' => 'file (optional)',
+            ],
+            'client_report_keys' => [
+                'technician_notes',
+                'field_notes',
+                'supervisor_notes',
+                'notes',
+                'recommendations',
+                'recommended_products',
+                'before_photos',
+                'after_photos',
+                'field_photos',
+                'field_worker',
+                'supervisor',
+                'visit_information',
             ],
             'context' => [
                 'report_id' => $report?->id,
