@@ -1076,6 +1076,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin/orders')->group
     Route::put('/{id}/reports/supervisor', [\App\Http\Controllers\Api\Admin\AdminOrderReportActionsController::class, 'updateSupervisorReport'])->where('id', '[0-9]+|order_[0-9]+');
     Route::post('/{id}/reports/send-to-client', [\App\Http\Controllers\Api\Admin\AdminOrderReportActionsController::class, 'sendReportToClient'])->where('id', '[0-9]+|order_[0-9]+');
     Route::get('/{id}/track', [\App\Http\Controllers\Api\Admin\AdminOrderApiController::class, 'track'])->where('id', '[0-9]+|order_[0-9]+');
+    Route::get('/{id}/reports/vendor-order-summary', [\App\Http\Controllers\Api\Admin\AdminOrderApiController::class, 'vendorOrderSummaryPdf'])->where('id', '[0-9]+|order_[0-9]+');
     Route::get('/{id}/reports', [\App\Http\Controllers\Api\Admin\AdminOrderApiController::class, 'reports'])->where('id', '[0-9]+|order_[0-9]+');
     Route::get('/{id}', [\App\Http\Controllers\Api\Admin\AdminOrderApiController::class, 'show'])->where('id', '[0-9]+|order_[0-9]+');
 });

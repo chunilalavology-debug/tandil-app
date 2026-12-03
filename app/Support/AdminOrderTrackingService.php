@@ -71,9 +71,24 @@ final class AdminOrderTrackingService
     public function reports(Order $order): array
     {
         $order = $this->loadOrder($order);
+        $fulfillmentType = OrderTrackingTimeline::fulfillmentType($order);
+        $vendorReportService = app(AdminVendorOrderReportService::class);
+        $vendorSummaries = $vendorReportService->formatSummaries($order);
+        $platformSummary = $vendorSummaries === [] ? $vendorReportService->platformCheckoutSummary($order) : null;
+        $usesVendorProductReport = $vendorSummaries !== [] || $platformSummary !== null;
+
         $reportService = app(OrderClientReportService::class);
         $visit = $this->resolveVisit($order);
         $report = $visit?->report ?? $reportService->findReportForOrder($order);
+        $hasServiceReportFlow = OrderFulfillmentType::hasServiceLines($order)
+            || $visit !== null
+            || $report !== null;
+
+        $reportKind = match (true) {
+            $usesVendorProductReport && $hasServiceReportFlow => 'mixed',
+            $usesVendorProductReport => 'vendor_product_order_summary',
+            default => 'service_field_report',
+        };
 
         $statusCards = $this->reportStatusCards($report);
         $technicianReport = $report ? $this->formatTechnicianReport($report) : null;
@@ -82,14 +97,25 @@ final class AdminOrderTrackingService
 
         $orderId = $order->id;
 
+        $vendorPrimary = $vendorSummaries[0] ?? $platformSummary;
+
         return [
             'order_id' => $orderId,
             'order_number' => $order->publicOrderNumber(),
+            'fulfillment_type' => $fulfillmentType,
+            'report_kind' => $reportKind,
+            'uses_vendor_product_report' => $usesVendorProductReport,
+            'uses_service_field_report' => $hasServiceReportFlow,
+            'vendor_order_summary' => $vendorPrimary,
+            'vendor_order_summaries' => $vendorSummaries !== [] ? $vendorSummaries : ($platformSummary ? [$platformSummary] : []),
             'status_cards' => $statusCards,
             'technician_field_report' => $technicianReport,
             'supervisor_review' => $supervisorReview,
             'client_final_report' => $clientReport,
-            'can_view_combined' => $report !== null,
+            'can_view_combined' => $usesVendorProductReport || $report !== null,
+            'vendor_product_admin_hint' => $usesVendorProductReport
+                ? 'Vendor product order — same Order Summary as vendor app. No supervisor/technician field report.'
+                : null,
             'service_status' => [
                 'order_status' => $order->order_status,
                 'order_status_label' => $this->orderStatusLabel($order->order_status),
@@ -114,7 +140,11 @@ final class AdminOrderTrackingService
                 'update_supervisor_report' => 'PUT /api/admin/orders/'.$orderId.'/reports/supervisor',
                 'send_to_client' => 'POST /api/admin/orders/'.$orderId.'/reports/send-to-client',
             ],
-            'admin_hint' => 'Admin can edit technician/supervisor remarks, update service order status, and send the final report to the client.',
+            'admin_hint' => $hasServiceReportFlow
+                ? 'Admin can edit technician/supervisor remarks, update service order status, and send the final report to the client.'
+                : ($usesVendorProductReport
+                    ? 'Download or display the vendor Order Summary / invoice PDF. Fulfillment is vendor OTP delivery, not supervisor reports.'
+                    : 'No reports available for this order yet.'),
             'technician_edit' => $this->technicianEditMeta($report, $visit),
             'supervisor_edit' => $this->supervisorEditMeta($report, $visit),
             'send_to_client' => $this->sendToClientMeta($report, $visit),

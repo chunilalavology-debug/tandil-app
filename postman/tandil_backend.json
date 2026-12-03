@@ -11545,7 +11545,7 @@
                                         "reports"
                                     ]
                                 },
-                                "description": "GET /api/admin/orders/{id}/reports — Reports tab + mobile field catalogs: `technician_edit`, `supervisor_edit`, `send_to_client` (body_keys for each action). Auth: admin bearer."
+                                "description": "GET /api/admin/orders/{id}/reports — Reports tab.\n\n**Vendor product (`report_kind=vendor_product_order_summary`):** `vendor_order_summary` — same fields as vendor app (customer, products table, totals, tracking). PDF: GET `.../reports/vendor-order-summary?vendor_order_mapping_id=&type=order|invoice&disposition=inline`.\n\n**Service:** technician/supervisor field report + `technician_edit`, `supervisor_edit`, `send_to_client`.\n\n**Mixed:** both sections (`report_kind=mixed`)."
                             }
                         },
                         {
