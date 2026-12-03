@@ -180,12 +180,7 @@
                                     <div class="flex items-center gap-3 min-w-[250px]">
                                         <div class="h-16 w-16 flex-shrink-0 rounded-lg border-2 border-gray-200 overflow-hidden bg-gradient-to-br from-gray-100 to-gray-200 shadow-sm">
                                             @php
-                                                $imageUrl = media_thumb(
-                                                    $product->primaryImage?->image_path
-                                                        ?? $product->firstImage?->image_path
-                                                        ?? $product->image,
-                                                    192
-                                                ) ?? $product->getImageUrl();
+                                                $imageUrl = $product->getImageUrl();
                                             @endphp
                                             @if($imageUrl)
                                                 <img src="{{ $imageUrl }}" 
