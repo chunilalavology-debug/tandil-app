@@ -46,11 +46,10 @@ class SupervisorAssignTasksFlowTest extends TestCase
 
     private function seededNotes(string $farm, string $service, string $location, int $durationMin, float $price, array $clientParts): string
     {
-        // Both supervisor and technician parseVisitMetaFromNotes() functions expect:
-        // [DUMMY-SUP-ASSIGN] Farm | Service | Location | 120 min | AED 289.99 | 5/5 | Key: Value ...
+        // Supervisor/technician parseVisitMetaFromNotes(): Farm | Service | Location | 120 min | AED … | Key: Value …
         $kv = array_map(fn ($k, $v) => $k . ': ' . $v, array_keys($clientParts), array_values($clientParts));
 
-        return '[DUMMY-SUP-ASSIGN] ' . implode(' | ', [
+        return implode(' | ', [
             $farm,
             $service,
             $location,

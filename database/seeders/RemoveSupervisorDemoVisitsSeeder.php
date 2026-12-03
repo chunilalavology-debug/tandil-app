@@ -9,6 +9,7 @@ use Illuminate\Database\Seeder;
  * Removes DUMMY-SUP-ASSIGN / SEED-* demo visits and orders from supervisor assignment lists.
  *
  *   php artisan db:seed --class=RemoveSupervisorDemoVisitsSeeder
+ *   php artisan supervisor:purge-demo-assignments
  */
 class RemoveSupervisorDemoVisitsSeeder extends Seeder
 {

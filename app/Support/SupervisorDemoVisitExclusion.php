@@ -22,46 +22,46 @@ final class SupervisorDemoVisitExclusion
 
     public static function apply(Builder $query): Builder
     {
-        foreach (self::VISIT_NOTE_PREFIXES as $prefix) {
-            $query->where(function ($q) use ($prefix) {
-                $q->whereNull('notes')
-                    ->orWhere('notes', 'not like', $prefix.'%');
-            });
-        }
-
-        $query->where(function ($q) {
-            $q->whereNull('notes')
-                ->orWhere('notes', 'not like', '%[SEED-SAFE-ORDER%');
-        });
-
-        $query->where(function ($q) {
-            $q->whereNull('order_id')
-                ->orWhereHas('order', function ($oq) {
-                    $oq->where(function ($instr) {
-                        $instr->whereNull('special_instructions')
-                            ->orWhere('special_instructions', 'not like', '%'.self::ORDER_SEED_MARKER.'%');
-                    });
-                });
-        });
-
-        return $query;
+        return $query->whereNot(fn (Builder $demo) => self::whereDemoVisit($demo));
     }
 
     /**
-     * Delete demo seed visits and their seed orders (does not touch normal [SHOP-ORDER] jobs).
+     * Visits that should never appear on supervisor assignment lists.
+     */
+    public static function whereDemoVisit(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            foreach (self::VISIT_NOTE_PREFIXES as $prefix) {
+                $q->orWhere('notes', 'like', $prefix.'%');
+            }
+            $q->orWhere('notes', 'like', '%[DUMMY-SUP-ASSIGN]%');
+            $q->orWhere('notes', 'like', '%[SEED-SAFE-ORDER%');
+            $q->orWhereRaw('TRIM(COALESCE(notes, "")) LIKE ?', ['[DUMMY-SUP-ASSIGN]%']);
+            $q->orWhereHas('order', fn (Builder $o) => self::whereDemoOrder($o));
+        });
+    }
+
+    /**
+     * Seed / QA shop orders (SafeAppend, marked seeders, etc.).
+     */
+    public static function whereDemoOrder(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            $q->where('special_instructions', 'like', '%'.self::ORDER_SEED_MARKER.'%')
+                ->orWhere('payment_reference', 'like', 'seed_safe_%')
+                ->orWhere('guest_street_address', 'Seeded address');
+        });
+    }
+
+    /**
+     * Delete demo seed visits and their seed orders (does not touch normal shop jobs).
      *
      * @return array{visits_deleted: int, orders_deleted: int}
      */
     public static function purgeFromDatabase(): array
     {
         $visitIds = Visit::query()
-            ->where(function ($q) {
-                foreach (self::VISIT_NOTE_PREFIXES as $prefix) {
-                    $q->orWhere('notes', 'like', $prefix.'%');
-                }
-                $q->orWhere('notes', 'like', '%[SEED-SAFE-ORDER%');
-            })
-            ->orWhereHas('order', fn ($o) => $o->where('special_instructions', 'like', '%'.self::ORDER_SEED_MARKER.'%'))
+            ->where(fn (Builder $q) => self::whereDemoVisit($q))
             ->pluck('id')
             ->all();
 
@@ -70,7 +70,7 @@ final class SupervisorDemoVisitExclusion
         }
 
         $seedOrderIds = Order::query()
-            ->where('special_instructions', 'like', '%'.self::ORDER_SEED_MARKER.'%')
+            ->where(fn (Builder $q) => self::whereDemoOrder($q))
             ->pluck('id')
             ->all();
 

@@ -75,6 +75,27 @@ class SupervisorAssignmentsExcludeDemoTest extends TestCase
         $ids = collect($response->json('data.data', []))->pluck('id')->map(fn ($id) => (int) $id);
         $this->assertTrue($ids->contains((int) $real->id));
         $this->assertCount(1, $ids);
+
+        $seedOnly = Order::factory()->create([
+            'special_instructions' => null,
+            'payment_reference' => 'seed_safe_abc123',
+            'payment_status' => 'paid',
+        ]);
+        Visit::create([
+            'supervisor_id' => $supervisor->id,
+            'area_id' => $area->id,
+            'order_id' => $seedOnly->id,
+            'status' => 'pending',
+            'notes' => 'Product | Order Service Visit | Abu Dhabi',
+            'scheduled_date' => Carbon::today()->toDateString(),
+        ]);
+
+        $again = $this->actingAs($supervisor, 'sanctum')
+            ->getJson('/api/supervisor/assignments?per_page=20');
+        $again->assertOk();
+        $idsAgain = collect($again->json('data.data', []))->pluck('id')->map(fn ($id) => (int) $id);
+        $this->assertCount(1, $idsAgain);
+        $this->assertTrue($idsAgain->contains((int) $real->id));
     }
 
     public function test_purge_removes_seed_marker_visits(): void
