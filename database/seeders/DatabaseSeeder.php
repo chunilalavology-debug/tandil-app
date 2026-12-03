@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
      *
      * Run only what you need, for example:
      *   php artisan db:seed --class=SafeAppendServiceOrderSeeder
+     *   php artisan db:seed --class=RemoveSupervisorDemoVisitsSeeder
      *   php artisan db:seed --class=AdminAbuDhabiBananaOrderSeeder
      *
      * AVOID on shared/staging DB:

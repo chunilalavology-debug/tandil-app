@@ -19,6 +19,7 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Support\OrderToVisitDispatcher;
 use App\Support\ServiceAreaPricing;
+use App\Support\SupervisorDemoVisitExclusion;
 use App\Support\SupervisorReportRecommendations;
 use App\Support\UserCredentialRules;
 use App\Support\VisitOrderTrackingSync;
@@ -56,26 +57,30 @@ class SupervisorDashboardApiController extends Controller
 
         // Dashboard / overview: my claimed jobs + unclaimed pool in my zones
         // (excluding jobs I already Rejected on New Jobs).
-        return Visit::query()->where(function ($q) use ($areaIds, $supervisorId) {
-            $q->where('supervisor_id', $supervisorId);
-            if (! empty($areaIds)) {
-                $q->orWhere(function ($pool) use ($areaIds, $supervisorId) {
-                    $pool->whereIn('area_id', $areaIds)
-                        ->whereNull('supervisor_id')
-                        ->whereNotIn('id', function ($sub) use ($supervisorId) {
-                            $sub->select('visit_id')
-                                ->from('visit_supervisor_declines')
-                                ->where('supervisor_id', $supervisorId);
-                        });
-                });
-            }
-        });
+        return SupervisorDemoVisitExclusion::apply(
+            Visit::query()->where(function ($q) use ($areaIds, $supervisorId) {
+                $q->where('supervisor_id', $supervisorId);
+                if (! empty($areaIds)) {
+                    $q->orWhere(function ($pool) use ($areaIds, $supervisorId) {
+                        $pool->whereIn('area_id', $areaIds)
+                            ->whereNull('supervisor_id')
+                            ->whereNotIn('id', function ($sub) use ($supervisorId) {
+                                $sub->select('visit_id')
+                                    ->from('visit_supervisor_declines')
+                                    ->where('supervisor_id', $supervisorId);
+                            });
+                    });
+                }
+            })
+        );
     }
 
     /** Jobs this supervisor already accepted/claimed (Assign Tasks / assignment list). */
     private function claimedVisitsQuery(Request $request)
     {
-        return Visit::query()->where('supervisor_id', (int) $request->user()->id);
+        return SupervisorDemoVisitExclusion::apply(
+            Visit::query()->where('supervisor_id', (int) $request->user()->id)
+        );
     }
 
     /** Unclaimed area-pool jobs for New Jobs (Accept / Reject), excluding my declines. */
@@ -92,22 +97,24 @@ class SupervisorDashboardApiController extends Controller
         // Visit must be pending + unclaimed. Order (if any) must still be
         // processing/pending — "confirmed" only happens AFTER claim, so those
         // must not appear here (they belong on GET /assignments).
-        return Visit::query()
-            ->whereIn('area_id', $areaIds)
-            ->whereNull('supervisor_id')
-            ->whereNull('technician_id')
-            ->whereRaw('LOWER(TRIM(status)) = ?', ['pending'])
-            ->where(function ($q) {
-                $q->whereNull('order_id')
-                    ->orWhereHas('order', function ($oq) {
-                        $oq->whereIn('order_status', ['pending', 'processing']);
-                    });
-            })
-            ->whereNotIn('id', function ($sub) use ($supervisorId) {
-                $sub->select('visit_id')
-                    ->from('visit_supervisor_declines')
-                    ->where('supervisor_id', $supervisorId);
-            });
+        return SupervisorDemoVisitExclusion::apply(
+            Visit::query()
+                ->whereIn('area_id', $areaIds)
+                ->whereNull('supervisor_id')
+                ->whereNull('technician_id')
+                ->whereRaw('LOWER(TRIM(status)) = ?', ['pending'])
+                ->where(function ($q) {
+                    $q->whereNull('order_id')
+                        ->orWhereHas('order', function ($oq) {
+                            $oq->whereIn('order_status', ['pending', 'processing']);
+                        });
+                })
+                ->whereNotIn('id', function ($sub) use ($supervisorId) {
+                    $sub->select('visit_id')
+                        ->from('visit_supervisor_declines')
+                        ->where('supervisor_id', $supervisorId);
+                })
+        );
     }
 
     /** Visits for a specific technician that this supervisor can see (in my areas OR assigned by me). */
