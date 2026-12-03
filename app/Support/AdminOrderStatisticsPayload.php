@@ -63,6 +63,17 @@ final class AdminOrderStatisticsPayload
             ->map(fn ($user) => self::personPayload($user, 'supervisor'))
             ->values();
 
+        $technicians = $visits
+            ->pluck('technician')
+            ->filter()
+            ->unique('id')
+            ->values()
+            ->map(fn ($user) => self::personPayload($user, 'technician'))
+            ->values();
+
+        $primarySupervisor = $supervisors->first();
+        $primaryTechnician = $technicians->first();
+
         $serviceVisits = $visits->map(function (Visit $visit) {
             return [
                 'visit_id' => $visit->id,
@@ -98,6 +109,11 @@ final class AdminOrderStatisticsPayload
             'is_service' => in_array(OrderFulfillmentType::SERVICE, $fulfillmentTypes, true) || $serviceVisits->isNotEmpty(),
             'vendors' => $vendorRows,
             'supervisors' => $supervisors,
+            'technicians' => $technicians,
+            'supervisor_id' => $primarySupervisor['id'] ?? null,
+            'supervisor_name' => $primarySupervisor['name'] ?? null,
+            'technician_id' => $primaryTechnician['id'] ?? null,
+            'technician_name' => $primaryTechnician['name'] ?? null,
             'contractors' => $supervisors,
             'service_visits' => $serviceVisits,
             'customer' => [

@@ -6676,7 +6676,7 @@
                     "order-statistics"
                   ]
                 },
-                "description": "Get admin order statistics for dashboard cards/charts. Returns order counts (total/cancelled/completed/refunded/pending/assigned/in_progress), financial metrics (gross_revenue/refunded_amount/net_revenue), period counts (today/this_week/this_month), and rates (completion/cancellation/refund). Auth: admin token."
+                "description": "Get admin order statistics for dashboard cards/charts.\n\nReturns `summary`, `financial`, `period_counts`, `rates`, and **`recent_orders`** (default limit 20, query `orders_limit` 0–50).\n\nEach `recent_orders[]` row includes **`supervisor_name`**, **`technician_name`**, `supervisor_id`, `technician_id`, plus `supervisors[]`, `technicians[]`, `service_visits[]` (nested supervisor/technician objects).\n\nBucketed lists: GET `/api/admin/dashboard/order-statistics/orders`."
               }
             },
             {
@@ -6738,7 +6738,7 @@
                     }
                   ]
                 },
-                                        "description": "Get bucketed order lists aligned with admin order statistics cards. Returns count + orders[] for total_orders, pending_orders, assigned_orders, in_progress_orders, completed_orders, cancelled_orders, refunded_orders.\n\nEach order row includes `actions`: `overview` (`/api/admin/orders/{id}`), `tracking` (`…/track`), `reports` (`…/reports`) — use for Admin Orders mobile list → detail tabs. Test script saves first order `id` to {{order_id}}."
+                                        "description": "Get bucketed order lists aligned with admin order statistics cards. Returns count + orders[] for total_orders, pending_orders, assigned_orders, in_progress_orders, completed_orders, cancelled_orders, refunded_orders.\n\nEach order row includes **`supervisor_name`**, **`technician_name`**, `supervisors[]`, `technicians[]`, `service_visits[]`, vendors, and `actions`: `overview` (`/api/admin/orders/{id}`), `tracking`, `reports`. Test script saves first order `id` to {{order_id}}."
               }
             },
             {

@@ -1011,6 +1011,8 @@ class AdminDashboardController extends Controller
      */
     public function orderStatistics(Request $request)
     {
+        $ordersLimit = min(max((int) $request->query('orders_limit', 20), 0), 50);
+
         $now = Carbon::now();
         $todayStart = $now->copy()->startOfDay();
         $todayEnd = $now->copy()->endOfDay();
@@ -1047,9 +1049,16 @@ class AdminDashboardController extends Controller
             return round(($part / $whole) * 100, 2);
         };
 
+        $recentOrders = $ordersLimit > 0
+            ? AdminOrderStatisticsPayload::formatMany(
+                Order::query()->latest()->limit($ordersLimit)->get()
+            )->all()
+            : [];
+
         return response()->json([
             'success' => true,
             'message' => 'Admin order statistics retrieved successfully',
+            'orders_limit' => $ordersLimit,
             'data' => [
                 'summary' => [
                     'total_orders' => $totalOrders,
@@ -1072,6 +1081,7 @@ class AdminDashboardController extends Controller
                     'cancellation_rate' => $rate($cancelledOrders, $totalOrders),
                     'refund_rate' => $rate($refundedOrders, $totalOrders),
                 ],
+                'recent_orders' => $recentOrders,
             ],
         ]);
     }

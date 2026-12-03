@@ -49,6 +49,7 @@ class AdminOrderStatisticsFulfillmentDetailsTest extends TestCase
     public function test_order_statistics_orders_include_vendor_and_supervisor_details(): void
     {
         $supervisor = User::factory()->create(['role' => 'supervisor', 'name' => 'Supervisor Ali']);
+        $technician = User::factory()->create(['role' => 'technician', 'name' => 'Technician Omar']);
         $vendorUser = User::factory()->create(['role' => 'vendor', 'name' => 'Vendor Shop']);
         $vendor = Vendor::create([
             'user_id' => $vendorUser->id,
@@ -97,6 +98,7 @@ class AdminOrderStatisticsFulfillmentDetailsTest extends TestCase
             'order_id' => $order->id,
             'order_item_id' => $item->id,
             'supervisor_id' => $supervisor->id,
+            'technician_id' => $technician->id,
             'status' => 'assigned',
         ]);
 
@@ -110,7 +112,37 @@ class AdminOrderStatisticsFulfillmentDetailsTest extends TestCase
         $this->assertNotNull($first);
         $this->assertSame('Green Garden LLC', $first['vendors'][0]['vendor_name']);
         $this->assertSame('Supervisor Ali', $first['supervisors'][0]['name']);
+        $this->assertSame('Supervisor Ali', $first['supervisor_name']);
+        $this->assertSame('Technician Omar', $first['technicians'][0]['name']);
+        $this->assertSame('Technician Omar', $first['technician_name']);
         $this->assertSame('Supervisor Ali', $first['contractors'][0]['name']);
         $this->assertSame('Supervisor Ali', $first['service_visits'][0]['supervisor']['name']);
+        $this->assertSame('Technician Omar', $first['service_visits'][0]['technician']['name']);
+    }
+
+    public function test_order_statistics_includes_recent_orders_with_staff_names(): void
+    {
+        $supervisor = User::factory()->create(['role' => 'supervisor', 'name' => 'Sup Stats']);
+        $technician = User::factory()->create(['role' => 'technician', 'name' => 'Tech Stats']);
+        $order = Order::factory()->create(['order_status' => 'processing', 'payment_status' => 'paid']);
+        $item = OrderItem::factory()->create(['order_id' => $order->id]);
+
+        Visit::factory()->create([
+            'order_id' => $order->id,
+            'order_item_id' => $item->id,
+            'supervisor_id' => $supervisor->id,
+            'technician_id' => $technician->id,
+        ]);
+
+        $response = $this->getJson('/api/admin/dashboard/order-statistics?orders_limit=5', [
+            'Accept' => 'application/json',
+            'Authorization' => 'Bearer '.$this->token,
+        ]);
+
+        $response->assertOk();
+        $row = collect($response->json('data.recent_orders'))->firstWhere('id', $order->id);
+        $this->assertNotNull($row);
+        $this->assertSame('Sup Stats', $row['supervisor_name']);
+        $this->assertSame('Tech Stats', $row['technician_name']);
     }
 }
