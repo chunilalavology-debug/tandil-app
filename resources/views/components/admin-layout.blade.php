@@ -22,12 +22,39 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Scripts / styles: Vite when built; CDN fallback so /admin/* does not 500 without manifest -->
-    @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+    <!-- Scripts / styles: Vite only when manifest is valid; CDN fallback prevents admin 500 on bad deploys -->
+    @if (\App\Support\SafeVite::shouldUseBundler())
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else
         <script src="https://cdn.tailwindcss.com"></script>
         <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+        <script>
+            document.addEventListener('alpine:init', () => {
+                try {
+                    if (typeof Alpine !== 'undefined' && Alpine.store('sidebar')) {
+                        return;
+                    }
+                } catch (_) {
+                    //
+                }
+                Alpine.store('sidebar', {
+                    open: window.innerWidth > 991,
+                    init() {
+                        if (window.innerWidth > 991) {
+                            this.open = true;
+                        }
+                    },
+                    toggle() {
+                        if (window.innerWidth <= 991) {
+                            this.open = !this.open;
+                            document.body.style.overflow = this.open ? 'hidden' : '';
+                        } else {
+                            this.open = true;
+                        }
+                    },
+                });
+            });
+        </script>
     @endif
     <style>
         /* Match app.css 14px base — do not use body * (breaks header SVG sizing). */

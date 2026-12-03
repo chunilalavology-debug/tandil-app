@@ -14,6 +14,40 @@ class AdminProductsIndexTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_products_page_does_not_500_with_invalid_vite_manifest(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        try {
+            if (class_exists(Role::class) && Schema::hasTable('roles')) {
+                Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+                $admin->assignRole('admin');
+            }
+        } catch (\Throwable $e) {
+            //
+        }
+
+        $buildDir = public_path('build');
+        if (! is_dir($buildDir)) {
+            mkdir($buildDir, 0755, true);
+        }
+        $manifestPath = public_path('build/manifest.json');
+        $hadManifest = file_exists($manifestPath);
+        $previousContents = $hadManifest ? file_get_contents($manifestPath) : null;
+        file_put_contents($manifestPath, '{not-json');
+
+        try {
+            $this->actingAs($admin)
+                ->get(route('admin.products.index'))
+                ->assertOk();
+        } finally {
+            if ($hadManifest && $previousContents !== null) {
+                file_put_contents($manifestPath, $previousContents);
+            } elseif (file_exists($manifestPath)) {
+                @unlink($manifestPath);
+            }
+        }
+    }
+
     public function test_admin_products_page_does_not_500_without_vite_manifest(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

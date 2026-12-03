@@ -132,7 +132,20 @@ class ProductController extends Controller
         $fullUrl = ProductImage::buildFullUrl($rootImagePath);
 
         $catalogPrice = round((float) $product->price, 2);
-        $pricingFields = ServiceAreaPricing::productApiFields($product);
+        try {
+            $pricingFields = ServiceAreaPricing::productApiFields($product);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('productApiFields failed for admin list', [
+                'product_id' => $product->id,
+                'message' => $e->getMessage(),
+            ]);
+            $pricingFields = [
+                'pricing_type' => ServiceAreaPricing::TYPE_FIXED,
+                'price' => $catalogPrice,
+                'catalog_price' => $catalogPrice,
+                'price_label' => ServiceAreaPricing::formatMoney($catalogPrice),
+            ];
+        }
         $customerDisplayPrice = isset($pricingFields['price']) && is_numeric($pricingFields['price'])
             ? round((float) $pricingFields['price'], 2)
             : $catalogPrice;
@@ -590,10 +603,30 @@ class ProductController extends Controller
         $products = $query->ordered()->paginate($perPage);
 
         if ($isApi) {
+            $rows = [];
+            foreach ($products->items() as $product) {
+                try {
+                    $rows[] = $this->productToApiData($product, true);
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('admin products API row skipped', [
+                        'product_id' => $product->id,
+                        'message' => $e->getMessage(),
+                    ]);
+                    $rows[] = [
+                        'id' => $product->id,
+                        'name' => $product->name,
+                        'price' => round((float) $product->price, 2),
+                        'status' => $product->status,
+                        'catalog_price' => round((float) $product->price, 2),
+                        'partial' => true,
+                    ];
+                }
+            }
+
             return response()->json([
                 'status' => true,
                 'message' => 'Products retrieved successfully.',
-                'data' => array_map(fn (Product $p) => $this->productToApiData($p, true), $products->items()),
+                'data' => $rows,
                 'pagination' => [
                     'current_page' => $products->currentPage(),
                     'last_page' => $products->lastPage(),

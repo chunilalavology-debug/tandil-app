@@ -45,7 +45,11 @@ class Product extends Model
      */
     public function scopeOrdered($query)
     {
-        return $query->orderBy('sort_order')->orderByDesc('id');
+        if (\Illuminate\Support\Facades\Schema::hasColumn($query->getModel()->getTable(), 'sort_order')) {
+            return $query->orderBy('sort_order')->orderByDesc('id');
+        }
+
+        return $query->orderByDesc('id');
     }
 
     /**
