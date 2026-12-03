@@ -1209,13 +1209,33 @@ class SupervisorDashboardApiController extends Controller
         }
 
         $linkedItem = $this->resolveVisitLinkedOrderItem($visit, $linkedOrder);
+        $productPayload = $this->mapAssignmentProductForApi($linkedItem?->product, $linkedItem);
+        $orderPayload = $linkedOrder ? $this->mapAssignmentOrderForApi($linkedOrder, $visit) : null;
+
         $visit->unsetRelation('order');
         $visit->unsetRelation('orderItem');
-        $visit->setAttribute('order', $linkedOrder ? $this->mapAssignmentOrderForApi($linkedOrder, $visit) : null);
-        $visit->setAttribute('product', $this->mapAssignmentProductForApi($linkedItem?->product, $linkedItem));
+        $visit->setAttribute('order', $orderPayload);
+        $visit->setAttribute('product', $productPayload);
         if ($linkedItem) {
             $visit->setAttribute('order_item', $this->mapAssignmentOrderItemForApi($linkedItem));
         }
+
+        if (is_array($productPayload)) {
+            $productName = trim((string) ($productPayload['name'] ?? ''));
+            if ($productName !== '') {
+                $visit->title = $productName;
+                $visit->product_name = $productName;
+            }
+            $productDescription = trim(strip_tags((string) ($productPayload['description'] ?? '')));
+            if ($productDescription !== '') {
+                $visit->service_name = $productDescription;
+            } elseif ($productName !== '' && ($visit->service_name === null || $visit->service_name === '' || strcasecmp((string) $visit->service_name, 'Order Service') === 0)) {
+                $visit->service_name = $productName;
+            }
+        }
+
+        $visit->order_id = $visit->order_id !== null ? (int) $visit->order_id : ($orderPayload['id'] ?? null);
+        $visit->order_number = $orderPayload['order_number'] ?? null;
 
         $visit->makeHidden(['supervisor', 'technician', 'area', 'subscription_id']);
 

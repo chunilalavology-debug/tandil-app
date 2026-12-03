@@ -241,7 +241,10 @@ class SupervisorAssignTasksFlowTest extends TestCase
         $detail->assertJsonPath('data.order.id', $order->id);
         $detail->assertJsonPath('data.order.items.0.product.name', $product->name);
         $detail->assertJsonPath('data.title', $product->name);
+        $detail->assertJsonPath('data.product_name', $product->name);
         $detail->assertJsonPath('data.service_name', $product->description);
+        $detail->assertJsonPath('data.order_number', $order->publicOrderNumber());
+        $this->assertNotEmpty($detail->json('data.order.items.0.product.description'));
     }
 }
 
