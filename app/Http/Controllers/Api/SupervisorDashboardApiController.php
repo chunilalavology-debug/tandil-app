@@ -19,7 +19,7 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Support\OrderToVisitDispatcher;
 use App\Support\ServiceAreaPricing;
-use App\Support\SupervisorDemoVisitExclusion;
+use App\Support\SupervisorActiveVisitScope;
 use App\Support\SupervisorReportRecommendations;
 use App\Support\UserCredentialRules;
 use App\Support\VisitOrderTrackingSync;
@@ -57,7 +57,7 @@ class SupervisorDashboardApiController extends Controller
 
         // Dashboard / overview: my claimed jobs + unclaimed pool in my zones
         // (excluding jobs I already Rejected on New Jobs).
-        return SupervisorDemoVisitExclusion::apply(
+        return SupervisorActiveVisitScope::apply(
             Visit::query()->where(function ($q) use ($areaIds, $supervisorId) {
                 $q->where('supervisor_id', $supervisorId);
                 if (! empty($areaIds)) {
@@ -78,7 +78,7 @@ class SupervisorDashboardApiController extends Controller
     /** Jobs this supervisor already accepted/claimed (Assign Tasks / assignment list). */
     private function claimedVisitsQuery(Request $request)
     {
-        return SupervisorDemoVisitExclusion::apply(
+        return SupervisorActiveVisitScope::apply(
             Visit::query()->where('supervisor_id', (int) $request->user()->id)
         );
     }
@@ -97,7 +97,7 @@ class SupervisorDashboardApiController extends Controller
         // Visit must be pending + unclaimed. Order (if any) must still be
         // processing/pending — "confirmed" only happens AFTER claim, so those
         // must not appear here (they belong on GET /assignments).
-        return SupervisorDemoVisitExclusion::apply(
+        return SupervisorActiveVisitScope::apply(
             Visit::query()
                 ->whereIn('area_id', $areaIds)
                 ->whereNull('supervisor_id')

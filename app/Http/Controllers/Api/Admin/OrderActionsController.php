@@ -4,18 +4,18 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\Transaction;
 use App\Services\ShopOrderCancellationService;
+use App\Support\ShopOrderDeletionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class OrderActionsController extends Controller
 {
     public function __construct(
         private ShopOrderCancellationService $orderCancellation,
+        private ShopOrderDeletionService $orderDeletion,
     ) {}
 
     public function cancel(Request $request, int $id): JsonResponse
@@ -83,17 +83,16 @@ class OrderActionsController extends Controller
 
         $ids = collect($validated['ids'])->map(fn ($id) => (int) $id)->unique()->values();
 
-        DB::transaction(function () use ($ids) {
-            OrderItem::query()->whereIn('order_id', $ids)->delete();
-            Order::query()->whereIn('id', $ids)->delete();
-        });
+        $result = $this->orderDeletion->deleteOrders($ids->all());
 
         return response()->json([
             'success' => true,
             'message' => 'Selected orders deleted successfully.',
             'data' => [
-                'deleted_count' => $ids->count(),
+                'deleted_count' => $result['orders_deleted'],
                 'deleted_ids' => $ids->all(),
+                'visits_deleted' => count($result['visit_ids']),
+                'visit_ids' => $result['visit_ids'],
             ],
         ]);
     }

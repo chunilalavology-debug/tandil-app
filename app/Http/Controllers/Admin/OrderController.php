@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Support\ShopOrderDeletionService;
 use App\Models\Package;
 use App\Services\OrderExportService;
 use App\Services\ShopOrderCancellationService;
@@ -270,10 +271,7 @@ class OrderController extends Controller
     {
         $order = Order::with('items')->findOrFail($id);
 
-        \DB::transaction(function () use ($order) {
-            $order->items()->delete();
-            $order->delete();
-        });
+        app(ShopOrderDeletionService::class)->deleteOrders([(int) $order->id]);
 
         return redirect()->route('admin.orders.index')->with('success', 'Order deleted successfully.');
     }
@@ -290,10 +288,7 @@ class OrderController extends Controller
 
         $ids = collect($validated['ids'])->map(fn ($id) => (int) $id)->unique()->values();
 
-        \DB::transaction(function () use ($ids) {
-            OrderItem::query()->whereIn('order_id', $ids)->delete();
-            Order::query()->whereIn('id', $ids)->delete();
-        });
+        app(ShopOrderDeletionService::class)->deleteOrders($ids->all());
 
         return redirect()->route('admin.orders.index')->with('success', $ids->count().' order(s) deleted successfully.');
     }
