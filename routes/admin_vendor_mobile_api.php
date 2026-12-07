@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\AdminVendorProductAreaPricingApiController;
+use App\Http\Controllers\Api\Admin\AdminVendorTreePalmPricingApiController;
 use App\Http\Controllers\Api\Admin\ContractorRegistrationAdminController;
 use App\Http\Controllers\Api\Admin\MarketplaceAdminController;
 use App\Http\Controllers\Api\Admin\VendorManagementController;
@@ -15,6 +16,14 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin/vendors')->group(function () {
     Route::get('/stats', [VendorManagementController::class, 'stats']);
     Route::get('/area-pricing', [AdminVendorProductAreaPricingApiController::class, 'vendorIndex']);
+
+    // Vendor-wide tree / palm pricing — register before /{vendorId}/products/* (literal segment tree-palm).
+    Route::get('/{vendorId}/pricing/tree-palm', [AdminVendorTreePalmPricingApiController::class, 'show'])
+        ->whereNumber('vendorId');
+    Route::put('/{vendorId}/pricing/tree-palm', [AdminVendorTreePalmPricingApiController::class, 'update'])
+        ->whereNumber('vendorId');
+    Route::post('/{vendorId}/pricing/tree-palm', [AdminVendorTreePalmPricingApiController::class, 'update'])
+        ->whereNumber('vendorId');
     Route::get('/management', [VendorManagementController::class, 'management']);
     Route::get('/recent-requests', [VendorManagementController::class, 'recentRequests']);
     Route::get('/', [VendorManagementController::class, 'index']);

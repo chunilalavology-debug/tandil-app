@@ -9139,7 +9139,7 @@
                         },
                         {
                             "name": "02. Per-service area pricing (admin — preferred)",
-                            "description": "Admin mirror of vendor **08c**. Auth: Bearer {{token}} (admin).\n\n| Step | Method | Path |\n|------|--------|------|\n| List vendors | GET | `/api/admin/vendors/area-pricing` |\n| List vendor services | GET | `/api/admin/vendors/{vendor_id}/services/area-pricing` |\n| Edit one service | GET | `/api/admin/vendors/{vendor_id}/services/{service_id}/area-pricing` |\n| Save | POST/PUT | same as GET edit path |\n\n**Legacy alias:** `/api/admin/vendors/{vendor_id}/products/area-pricing` and `.../products/{service_id}/area-pricing` (same handlers).\n\nBody matches vendor **08c** save (show_on_client_products_services, enable_fixed_price, enable_per_m2, fixed_price, per_m2_price, price_includes).",
+                            "description": "Admin mirror of vendor **08c**. Auth: Bearer {{token}} (admin).\n\n| Step | Method | Path |\n|------|--------|------|\n| List vendors | GET | `/api/admin/vendors/area-pricing` |\n| List vendor services | GET | `/api/admin/vendors/{vendor_id}/services/area-pricing` |\n| Edit one service | GET | `/api/admin/vendors/{vendor_id}/services/{service_id}/area-pricing` |\n| Save | POST/PUT | same as GET edit path |\n| **Vendor tree/palm (whole catalog)** | GET/POST/PUT | `/api/admin/vendors/{vendor_id}/pricing/tree-palm` |\n\n**Legacy alias:** `/api/admin/vendors/{vendor_id}/products/area-pricing` and `.../products/{service_id}/area-pricing` (same handlers).\n\nBody matches vendor **08c** save (show_on_client_products_services, enable_fixed_price, enable_per_m2, fixed_price, per_m2_price, price_includes). Tree/palm vendor-wide body matches `/api/vendor/settings/tree-palm-pricing`.",
                             "item": [
                                 {
                                     "name": "01. List vendors (area pricing)",
@@ -9225,6 +9225,43 @@
                                             "host": ["{{base_url}}"],
                                             "path": ["api", "admin", "vendors", "{{vendor_id}}", "services", "{{product_id}}", "area-pricing"]
                                         }
+                                    }
+                                },
+                                {
+                                    "name": "05. Get vendor tree / palm pricing",
+                                    "request": {
+                                        "method": "GET",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" }
+                                        ],
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/vendors/{{vendor_id}}/pricing/tree-palm",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "vendors", "{{vendor_id}}", "pricing", "tree-palm"]
+                                        },
+                                        "description": "GET `/api/admin/vendors/{vendor_id}/pricing/tree-palm` — vendor-wide tree/palm add-on (admin manages vendor catalog)."
+                                    }
+                                },
+                                {
+                                    "name": "06. Save vendor tree / palm pricing",
+                                    "request": {
+                                        "method": "POST",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" },
+                                            { "key": "Content-Type", "value": "application/json" }
+                                        ],
+                                        "body": {
+                                            "mode": "raw",
+                                            "raw": "{\n  \"show_on_client_products_services\": true,\n  \"price_per_tree\": 20,\n  \"price_per_palm_tree\": 20,\n  \"price_includes\": {\n    \"installation\": true,\n    \"labor\": true,\n    \"transportation\": true,\n    \"delivery\": true\n  }\n}"
+                                        },
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/vendors/{{vendor_id}}/pricing/tree-palm",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "vendors", "{{vendor_id}}", "pricing", "tree-palm"]
+                                        },
+                                        "description": "POST/PUT `/api/admin/vendors/{vendor_id}/pricing/tree-palm` — same JSON as vendor `/api/vendor/settings/tree-palm-pricing`."
                                     }
                                 }
                             ]
