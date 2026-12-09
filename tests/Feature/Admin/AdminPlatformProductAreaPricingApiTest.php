@@ -157,4 +157,37 @@ class AdminPlatformProductAreaPricingApiTest extends TestCase
         $this->assertContains('Line under landscaping service', $names);
         $this->assertContains('Category catalog SKU', $names);
     }
+
+    public function test_catalog_pricing_status_all_includes_draft_service_linked_product(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'password' => Hash::make('password')]);
+        $admin->assignRole('admin');
+        $token = $admin->createToken('t')->plainTextToken;
+
+        $category = Category::factory()->create(['vendor_id' => null]);
+        $service = Service::create([
+            'name' => 'Draft service parent',
+            'slug' => 'draft-svc-'.uniqid(),
+            'is_active' => true,
+        ]);
+
+        $draft = Product::factory()->create([
+            'category_id' => $category->id,
+            'vendor_id' => null,
+            'type' => 'product',
+            'status' => 'draft',
+            'name' => 'Draft linked SKU',
+        ]);
+        $draft->services()->attach($service->id);
+
+        $this->withToken($token)
+            ->getJson('/api/admin/catalog/product-pricing?type=all&status=active')
+            ->assertOk()
+            ->assertJsonMissing(['name' => 'Draft linked SKU']);
+
+        $this->withToken($token)
+            ->getJson('/api/admin/catalog/product-pricing?type=all&status=all')
+            ->assertOk()
+            ->assertJsonFragment(['name' => 'Draft linked SKU']);
+    }
 }

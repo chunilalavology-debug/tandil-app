@@ -25,8 +25,10 @@ class AdminPlatformProductAreaPricingApiController extends Controller
     {
         $type = strtolower(trim((string) $request->query('type', 'all')));
         $search = trim((string) $request->query('search', ''));
+        $statusParam = strtolower(trim((string) $request->query('status', 'active')));
+        $activeOnly = $statusParam !== 'all';
 
-        $query = ProductAreaPricing::platformCatalogProductsQuery();
+        $query = ProductAreaPricing::platformCatalogProductsQuery(null, $activeOnly);
 
         if ($type !== 'all' && $type !== '') {
             ProductAreaPricing::applyCatalogPricingTypeFilter($query, $type);
@@ -57,12 +59,12 @@ class AdminPlatformProductAreaPricingApiController extends Controller
             'pagination' => null,
             'list_criteria' => [
                 'vendor_id' => 'null_only',
-                'status' => 'active',
+                'status' => $activeOnly ? 'active' : 'all',
                 'type_filter' => $type === '' ? 'all' : $type,
                 'search' => $search !== '' ? $search : null,
                 'not_paginated' => true,
-                'compare_with' => 'GET /api/admin/products lists every vendor + admin row and any status — counts will not match.',
-                'includes' => 'Products linked to platform services (product_service), admin category SKUs, and standalone shop products. item_type=product for service-linked lines even when DB type=service.',
+                'aligned_with_admin_web' => 'Same union as Services cards (product_service) + Categories (category_id), plus standalone shop SKUs.',
+                'status_hint' => 'Pass status=all to mirror admin product counts including draft/archived.',
             ],
             'items' => $items,
         ]);

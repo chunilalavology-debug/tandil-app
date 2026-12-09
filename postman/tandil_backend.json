@@ -9157,11 +9157,12 @@
                                             { "key": "Accept", "value": "application/json" }
                                         ],
                                         "url": {
-                                            "raw": "{{base_url}}/api/admin/catalog/product-pricing?type=all&search=",
+                                            "raw": "{{base_url}}/api/admin/catalog/product-pricing?type=all&status=all&search=",
                                             "host": ["{{base_url}}"],
                                             "path": ["api", "admin", "catalog", "product-pricing"],
                                             "query": [
                                                 { "key": "type", "value": "all", "description": "all | product | service" },
+                                                { "key": "status", "value": "all", "description": "active (default) or all — use all to match admin Services web counts" },
                                                 { "key": "search", "value": "", "description": "optional name filter" }
                                             ]
                                         },
