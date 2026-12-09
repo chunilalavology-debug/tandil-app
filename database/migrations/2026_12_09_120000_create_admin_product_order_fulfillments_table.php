@@ -32,8 +32,11 @@ return new class extends Migration
 
         Schema::create('admin_product_order_status_logs', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('admin_product_order_fulfillment_id')
-                ->constrained('admin_product_order_fulfillments')
+            // MySQL identifier limit 64 chars — auto FK name on this column exceeds it.
+            $table->unsignedBigInteger('admin_product_order_fulfillment_id');
+            $table->foreign('admin_product_order_fulfillment_id', 'apo_status_logs_fulfillment_fk')
+                ->references('id')
+                ->on('admin_product_order_fulfillments')
                 ->cascadeOnDelete();
             $table->string('status', 32);
             $table->foreignId('changed_by')->nullable()->constrained('users')->nullOnDelete();
