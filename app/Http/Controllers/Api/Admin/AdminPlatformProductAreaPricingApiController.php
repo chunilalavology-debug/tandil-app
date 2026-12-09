@@ -63,7 +63,7 @@ class AdminPlatformProductAreaPricingApiController extends Controller
                 'type_filter' => $type === '' ? 'all' : $type,
                 'search' => $search !== '' ? $search : null,
                 'not_paginated' => true,
-                'scope' => 'All products with vendor_id null/0 (admin catalog). Use status=all to include draft/archived.',
+                'scope' => 'Admin platform only: product vendor_id null/0, admin or no category, not linked to vendor services. status=all includes draft/archived.',
             ],
             'items' => $items,
         ]);

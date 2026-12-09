@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Enums\VendorStatus;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Service;
 use App\Models\User;
+use App\Models\Vendor;
 use App\Support\ProductAreaPricing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -189,6 +191,62 @@ class AdminPlatformProductAreaPricingApiTest extends TestCase
         $this->assertContains('Orphan category SKU no pivot', $names);
         $this->assertContains('Second admin SKU same category', $names);
         $this->assertGreaterThanOrEqual(2, $response->json('data.total'));
+    }
+
+    public function test_catalog_pricing_excludes_vendor_category_and_vendor_service_links(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'password' => Hash::make('password')]);
+        $admin->assignRole('admin');
+        $token = $admin->createToken('t')->plainTextToken;
+
+        $adminCategory = Category::factory()->create(['vendor_id' => null]);
+        $vendorUser = User::factory()->create(['role' => 'vendor']);
+        $vendor = Vendor::create([
+            'user_id' => $vendorUser->id,
+            'status' => VendorStatus::Approved->value,
+            'approved_at' => now(),
+        ]);
+        $vendorCategory = Category::factory()->create(['vendor_id' => $vendor->id]);
+
+        $adminSku = Product::factory()->create([
+            'category_id' => $adminCategory->id,
+            'vendor_id' => null,
+            'type' => 'product',
+            'status' => 'active',
+            'name' => 'Admin category SKU',
+        ]);
+
+        $vendorCategorySku = Product::factory()->create([
+            'category_id' => $vendorCategory->id,
+            'vendor_id' => null,
+            'type' => 'product',
+            'status' => 'active',
+            'name' => 'Row in vendor category',
+        ]);
+
+        $vendorService = Service::create([
+            'name' => 'Vendor landscaping',
+            'slug' => 'vendor-land-'.uniqid(),
+            'vendor_id' => $vendor->id,
+            'is_active' => true,
+        ]);
+        $linkedToVendorService = Product::factory()->create([
+            'category_id' => $adminCategory->id,
+            'vendor_id' => null,
+            'type' => 'service',
+            'status' => 'active',
+            'name' => 'Linked to vendor service pivot',
+        ]);
+        $linkedToVendorService->services()->attach($vendorService->id);
+
+        $response = $this->withToken($token)
+            ->getJson('/api/admin/catalog/product-pricing?type=all&status=all')
+            ->assertOk();
+
+        $names = array_column($response->json('data.items') ?? [], 'name');
+        $this->assertContains('Admin category SKU', $names);
+        $this->assertNotContains('Row in vendor category', $names);
+        $this->assertNotContains('Linked to vendor service pivot', $names);
     }
 
     public function test_catalog_pricing_status_all_includes_draft_service_linked_product(): void

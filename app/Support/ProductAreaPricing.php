@@ -152,8 +152,7 @@ final class ProductAreaPricing
     }
 
     /**
-     * All admin-owned catalog rows (POST /api/admin/products — vendor_id empty).
-     * Matches admin product inventory, not a narrow service/category sub-query.
+     * Admin platform catalog only: no vendor-owned product rows and no vendor service/category ties.
      *
      * @return Builder<Product>
      */
@@ -164,6 +163,14 @@ final class ProductAreaPricing
                 $owner->whereNull('products.vendor_id')
                     ->orWhere('products.vendor_id', 0);
             })
+            ->where(function (Builder $categoryScope) {
+                $categoryScope->whereNull('products.category_id')
+                    ->orWhereHas('category', fn (Builder $category) => self::applyAdminCategoryScope($category));
+            })
+            ->whereDoesntHave(
+                'services',
+                fn (Builder $service) => self::applyVendorOwnedServiceScope($service)
+            )
             ->orderBy('products.name');
 
         if ($activeOnly) {
@@ -264,12 +271,24 @@ final class ProductAreaPricing
 
     private static function applyAdminServiceScope(Builder $service): void
     {
-        $service->whereNull('services.vendor_id');
+        $service->where(function (Builder $q) {
+            $q->whereNull('services.vendor_id')
+                ->orWhere('services.vendor_id', 0);
+        });
     }
 
     private static function applyAdminCategoryScope(Builder $category): void
     {
-        $category->whereNull('categories.vendor_id');
+        $category->where(function (Builder $q) {
+            $q->whereNull('categories.vendor_id')
+                ->orWhere('categories.vendor_id', 0);
+        });
+    }
+
+    private static function applyVendorOwnedServiceScope(Builder $service): void
+    {
+        $service->whereNotNull('services.vendor_id')
+            ->where('services.vendor_id', '!=', 0);
     }
 
     public static function platformManagePayload(Product $product): array
