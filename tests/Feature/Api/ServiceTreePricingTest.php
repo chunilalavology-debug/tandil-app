@@ -63,6 +63,28 @@ class ServiceTreePricingTest extends TestCase
         $service->products()->attach($this->serviceProduct->id);
     }
 
+    public function test_admin_tree_palm_save_matches_postman_form_data(): void
+    {
+        $this->actingAs($this->admin, 'sanctum')
+            ->post('/api/admin/settings/tree-palm-pricing', [
+                'show_tree_options' => '1',
+                'price_per_tree' => '50',
+                'price_per_palm_tree' => '80',
+                'price_includes' => [
+                    'materials' => '1',
+                    'installation' => '1',
+                    'labor' => '1',
+                    'transportation' => '1',
+                    'delivery' => '1',
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.show_on_client_products_services', true)
+            ->assertJsonPath('data.show_tree_options', true)
+            ->assertJsonPath('data.price_per_tree', 50)
+            ->assertJsonPath('data.price_per_palm_tree', 80);
+    }
+
     public function test_admin_tree_palm_save_accepts_show_tree_options_alias(): void
     {
         $this->actingAs($this->admin, 'sanctum')
@@ -117,7 +139,7 @@ class ServiceTreePricingTest extends TestCase
             ->assertJsonPath('data.price_per_tree', 50)
             ->assertJsonPath('data.price_per_palm_tree', 80)
             ->assertJsonPath('data.price_includes.materials', true)
-            ->assertJsonMissingPath('data.show_tree_options')
+            ->assertJsonPath('data.show_tree_options', true)
             ->assertJsonMissingPath('data.pricing_type')
             ->assertJsonMissingPath('data.price_per_m2');
 
@@ -370,7 +392,7 @@ class ServiceTreePricingTest extends TestCase
                     'price_includes',
                 ],
             ])
-            ->assertJsonMissingPath('data.show_tree_options')
+            ->assertJsonPath('data.show_tree_options', false)
             ->assertJsonMissingPath('data.pricing_type')
             ->assertJsonMissingPath('data.price_per_m2');
 
@@ -394,7 +416,7 @@ class ServiceTreePricingTest extends TestCase
             ->assertJsonPath('data.price_per_palm_tree', 80)
             ->assertJsonPath('data.price_includes.materials', true)
             ->assertJsonPath('data.price_includes.transportation', false)
-            ->assertJsonMissingPath('data.show_tree_options');
+            ->assertJsonPath('data.show_tree_options', true);
 
         // --- 3) Admin GET after save ---
         $this->actingAs($this->admin, 'sanctum')

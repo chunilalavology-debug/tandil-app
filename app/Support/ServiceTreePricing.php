@@ -235,6 +235,8 @@ final class ServiceTreePricing
 
         return [
             'show_on_client_products_services' => $show,
+            // Legacy / Postman alias — same toggle (save accepts either key).
+            'show_tree_options' => $show,
             'toggle_label' => ServiceAreaPricing::CLIENT_VISIBILITY_TOGGLE_LABEL,
             'toggle_description' => ServiceAreaPricing::CLIENT_VISIBILITY_TOGGLE_DESCRIPTION,
             'price_per_tree' => $tree,
@@ -759,6 +761,14 @@ final class ServiceTreePricing
      */
     public static function resolveShowOnClientFromRequest(Request $request): ?bool
     {
+        return self::resolveShowOnClientFromArray($request->all());
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    public static function resolveShowOnClientFromArray(array $input): ?bool
+    {
         foreach ([
             'show_on_client_products_services',
             'show_tree_options',
@@ -767,11 +777,12 @@ final class ServiceTreePricing
             'show_on_client',
             'showOnClientProductsServices',
         ] as $key) {
-            if ($request->has($key) && $request->input($key) !== null && $request->input($key) !== '') {
-                $parsed = filter_var($request->input($key), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
-
-                return $parsed ?? (bool) $request->input($key);
+            if (! array_key_exists($key, $input) || $input[$key] === null || $input[$key] === '') {
+                continue;
             }
+            $parsed = filter_var($input[$key], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+            return $parsed ?? (bool) $input[$key];
         }
 
         return null;
@@ -782,64 +793,61 @@ final class ServiceTreePricing
      */
     public static function normalizeAdminFormData(Request $request): void
     {
-        $show = self::resolveShowOnClientFromRequest($request);
-        if ($show !== null) {
-            $request->merge(['show_on_client_products_services' => $show]);
-        }
+        $all = $request->all();
+
+        $show = self::resolveShowOnClientFromArray($all);
 
         foreach (['price_per_tree', 'pricePerTree'] as $key) {
-            if ($request->has($key) && $request->input($key) !== null && $request->input($key) !== '') {
-                $request->merge(['price_per_tree' => $request->input($key)]);
+            if (isset($all[$key]) && $all[$key] !== null && $all[$key] !== '') {
+                $all['price_per_tree'] = $all[$key];
                 break;
             }
         }
 
         foreach (['price_per_palm_tree', 'pricePerPalmTree', 'price_per_palm'] as $key) {
-            if ($request->has($key) && $request->input($key) !== null && $request->input($key) !== '') {
-                $request->merge(['price_per_palm_tree' => $request->input($key)]);
+            if (isset($all[$key]) && $all[$key] !== null && $all[$key] !== '') {
+                $all['price_per_palm_tree'] = $all[$key];
                 break;
             }
         }
 
-        $nested = $request->input('tree_pricing');
+        $nested = $all['tree_pricing'] ?? null;
         if (is_string($nested)) {
             $decoded = json_decode($nested, true);
             $nested = is_array($decoded) ? $decoded : null;
         }
         if (is_array($nested)) {
-            foreach (['show', 'show_tree_options', 'show_on_client_products_services'] as $nestedShowKey) {
-                if (array_key_exists($nestedShowKey, $nested) && ! $request->has('show_on_client_products_services')) {
-                    $request->merge([
-                        'show_on_client_products_services' => filter_var(
+            if ($show === null) {
+                foreach (['show', 'show_tree_options', 'show_on_client_products_services'] as $nestedShowKey) {
+                    if (array_key_exists($nestedShowKey, $nested)) {
+                        $show = filter_var(
                             $nested[$nestedShowKey],
                             FILTER_VALIDATE_BOOLEAN,
                             FILTER_NULL_ON_FAILURE
-                        ) ?? (bool) $nested[$nestedShowKey],
-                    ]);
-                    break;
+                        ) ?? (bool) $nested[$nestedShowKey];
+                        break;
+                    }
                 }
             }
-            if (array_key_exists('price_per_tree', $nested) && ! $request->has('price_per_tree')) {
-                $request->merge(['price_per_tree' => $nested['price_per_tree']]);
+            if (! isset($all['price_per_tree']) && array_key_exists('price_per_tree', $nested)) {
+                $all['price_per_tree'] = $nested['price_per_tree'];
             }
-            if (array_key_exists('price_per_palm_tree', $nested) && ! $request->has('price_per_palm_tree')) {
-                $request->merge(['price_per_palm_tree' => $nested['price_per_palm_tree']]);
+            if (! isset($all['price_per_palm_tree']) && array_key_exists('price_per_palm_tree', $nested)) {
+                $all['price_per_palm_tree'] = $nested['price_per_palm_tree'];
             }
         }
 
-        if (! $request->has('show_on_client_products_services')) {
-            $request->merge([
-                'show_on_client_products_services' => (bool) self::globalConfig()['show_tree_options'],
-            ]);
-        } else {
-            $request->merge([
-                'show_on_client_products_services' => filter_var(
-                    $request->input('show_on_client_products_services'),
-                    FILTER_VALIDATE_BOOLEAN,
-                    FILTER_NULL_ON_FAILURE
-                ) ?? (bool) $request->input('show_on_client_products_services'),
-            ]);
+        if ($show === null) {
+            $show = (bool) self::globalConfig()['show_tree_options'];
         }
+
+        $all['show_on_client_products_services'] = filter_var(
+            $show,
+            FILTER_VALIDATE_BOOLEAN,
+            FILTER_NULL_ON_FAILURE
+        ) ?? (bool) $show;
+
+        $request->replace($all);
     }
 
     /**

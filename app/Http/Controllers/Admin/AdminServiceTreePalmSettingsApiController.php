@@ -42,7 +42,7 @@ class AdminServiceTreePalmSettingsApiController extends Controller
         ServiceTreePricing::normalizeAdminFormData($request);
         $this->normalizeIncludes($request);
 
-        $validated = $request->validate([
+        $validated = validator($request->all(), [
             'show_on_client_products_services' => 'required|boolean',
             'price_per_tree' => 'nullable|numeric|min:0',
             'price_per_palm_tree' => 'nullable|numeric|min:0',
@@ -54,7 +54,7 @@ class AdminServiceTreePalmSettingsApiController extends Controller
             'price_includes.delivery' => 'nullable|boolean',
         ], [
             'show_on_client_products_services.required' => 'Set Show on client products & services on or off.',
-        ]);
+        ])->validate();
 
         ServiceTreePricing::saveGlobal(
             (bool) $validated['show_on_client_products_services'],

@@ -9017,7 +9017,7 @@
                                                 "tree-palm-pricing"
                                             ]
                                         },
-                                        "description": "GET /api/admin/settings/tree-palm-pricing — **UI Product Settings** (tree/palm only).\n\n**Response only:** `show_tree_options`, `price_per_tree`, `price_per_palm_tree`, `price_includes`.\n\nAdmin global fixed/per m² settings API removed — use vendor `/api/vendor/settings/service-pricing` or per-service `/api/admin/services/{id}/settings` where applicable."
+                                        "description": "GET {{base_url}}/api/admin/settings/tree-palm-pricing — Product Settings screen 1.\n\n**Response `data`:** `show_on_client_products_services` (canonical), `show_tree_options` (same value, alias), `price_per_tree`, `price_per_palm_tree`, `price_includes`, `price_includes_options`, `toggle_label`, `note`."
                                     }
                                 },
                                 {
@@ -9038,10 +9038,17 @@
                                             "mode": "formdata",
                                             "formdata": [
                                                 {
+                                                    "key": "show_on_client_products_services",
+                                                    "value": "1",
+                                                    "type": "text",
+                                                    "description": "Required — toggle (1/0). Alias accepted: show_tree_options"
+                                                },
+                                                {
                                                     "key": "show_tree_options",
                                                     "value": "1",
                                                     "type": "text",
-                                                    "description": "Show on customer service products"
+                                                    "description": "Optional alias if app still sends legacy key",
+                                                    "disabled": true
                                                 },
                                                 {
                                                     "key": "price_per_tree",
@@ -9094,7 +9101,7 @@
                                                 "tree-palm-pricing"
                                             ]
                                         },
-                                        "description": "POST/PUT `/api/admin/settings/tree-palm-pricing` — global tree/palm for admin catalog.\n\n**Body:** `show_on_client_products_services`, `price_per_tree`, `price_per_palm_tree`, `price_includes`.\n\nDo **not** send per-m²/fixed here (use `/api/admin/catalog/products/{product_id}/area-pricing`)."
+                                        "description": "POST or PUT {{base_url}}/api/admin/settings/tree-palm-pricing\n\n**form-data or JSON.** Toggle: `show_on_client_products_services` (1/0) — legacy alias `show_tree_options` also accepted after deploy.\n\n**Success 200:** `success`, `message`, `data` (same shape as GET).\n\nPer-m²/fixed per product: `/api/admin/catalog/products/{product_id}/area-pricing`."
                                     }
                                 },
                                 {
