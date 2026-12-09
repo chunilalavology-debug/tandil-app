@@ -14,6 +14,9 @@ use Illuminate\Validation\ValidationException;
  */
 final class ProductAreaPricing
 {
+    /** Admin shop / instant catalog SKUs (not `type=service` supervisor listings). */
+    public const PLATFORM_SHOP_PRODUCT_TYPES = ['product', 'physical', 'digital', 'simple', 'variable'];
+
     public const SETTING_CONFIGURED = 'area_pricing_configured';
 
     public const SETTING_SHOW_ON_CLIENT = 'area_pricing_show_on_client';
@@ -156,9 +159,57 @@ final class ProductAreaPricing
     {
         return Product::query()
             ->whereNull('vendor_id')
-            ->whereIn('type', ['product', 'service'])
             ->where('status', 'active')
+            ->where(function (Builder $q) {
+                $q->where('type', 'service')
+                    ->orWhereIn('type', self::PLATFORM_SHOP_PRODUCT_TYPES)
+                    ->orWhereNull('type')
+                    ->orWhere('type', '')
+                    ->orWhereHas('services');
+            })
             ->orderBy('name');
+    }
+
+    public static function applyCatalogPricingTypeFilter(Builder $query, string $type): void
+    {
+        $type = strtolower(trim($type));
+        if ($type === 'product') {
+            $query->where(function (Builder $q) {
+                $q->whereIn('type', self::PLATFORM_SHOP_PRODUCT_TYPES)
+                    ->orWhere(function (Builder $inner) {
+                        $inner->where(function (Builder $blank) {
+                            $blank->whereNull('type')->orWhere('type', '');
+                        })->whereDoesntHave('services');
+                    });
+            });
+        } elseif ($type === 'service') {
+            $query->where(function (Builder $q) {
+                $q->where('type', 'service')
+                    ->orWhereHas('services');
+            });
+        }
+    }
+
+    public static function isEligibleAdminCatalogPricingListing(Product $product): bool
+    {
+        if ((int) ($product->vendor_id ?? 0) > 0) {
+            return false;
+        }
+        if (strtolower((string) ($product->status ?? '')) !== 'active') {
+            return false;
+        }
+
+        $type = strtolower(trim((string) ($product->type ?? '')));
+        if ($type === 'service' || in_array($type, self::PLATFORM_SHOP_PRODUCT_TYPES, true)) {
+            return true;
+        }
+        if ($type === '') {
+            return true;
+        }
+
+        $product->loadMissing('services');
+
+        return $product->services->isNotEmpty();
     }
 
     public static function resolvePlatformProduct(int $productId): Product
@@ -167,10 +218,9 @@ final class ProductAreaPricing
             ->where('id', $productId)
             ->whereNull('vendor_id')
             ->where('status', 'active')
-            ->whereIn('type', ['product', 'service'])
             ->first();
 
-        if ($product === null) {
+        if ($product === null || ! self::isEligibleAdminCatalogPricingListing($product)) {
             abort(404, 'Admin catalog product or service not found.');
         }
 

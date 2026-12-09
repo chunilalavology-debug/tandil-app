@@ -86,4 +86,53 @@ class AdminPlatformProductAreaPricingApiTest extends TestCase
 
         $this->assertTrue(ProductAreaPricing::isConfigured($product->id));
     }
+
+    public function test_catalog_pricing_list_includes_physical_and_null_type_shop_products(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'password' => Hash::make('password')]);
+        $admin->assignRole('admin');
+        $token = $admin->createToken('t')->plainTextToken;
+
+        $category = Category::factory()->create();
+
+        $physical = Product::factory()->create([
+            'category_id' => $category->id,
+            'vendor_id' => null,
+            'type' => 'physical',
+            'status' => 'active',
+            'name' => 'Legacy Physical SKU',
+        ]);
+
+        $legacy = Product::factory()->create([
+            'category_id' => $category->id,
+            'vendor_id' => null,
+            'type' => null,
+            'status' => 'active',
+            'name' => 'Legacy Null Type SKU',
+        ]);
+
+        Product::factory()->create([
+            'category_id' => $category->id,
+            'vendor_id' => null,
+            'type' => 'service',
+            'status' => 'active',
+            'name' => 'Supervisor Service SKU',
+        ]);
+
+        $this->withToken($token)
+            ->getJson('/api/admin/catalog/product-pricing?type=all')
+            ->assertOk()
+            ->assertJsonFragment(['product_id' => $physical->id, 'item_type' => 'product'])
+            ->assertJsonFragment(['product_id' => $legacy->id, 'item_type' => 'product'])
+            ->assertJsonFragment(['name' => 'Supervisor Service SKU', 'item_type' => 'service']);
+
+        $productOnly = $this->withToken($token)
+            ->getJson('/api/admin/catalog/product-pricing?type=product')
+            ->assertOk();
+
+        $names = array_column($productOnly->json('data.items') ?? [], 'name');
+        $this->assertContains('Legacy Physical SKU', $names);
+        $this->assertContains('Legacy Null Type SKU', $names);
+        $this->assertNotContains('Supervisor Service SKU', $names);
+    }
 }

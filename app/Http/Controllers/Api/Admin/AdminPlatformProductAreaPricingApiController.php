@@ -28,10 +28,8 @@ class AdminPlatformProductAreaPricingApiController extends Controller
 
         $query = ProductAreaPricing::platformCatalogProductsQuery();
 
-        if ($type === 'product') {
-            $query->where('type', 'product');
-        } elseif ($type === 'service') {
-            $query->where('type', 'service');
+        if ($type !== 'all' && $type !== '') {
+            ProductAreaPricing::applyCatalogPricingTypeFilter($query, $type);
         }
 
         if ($search !== '') {
