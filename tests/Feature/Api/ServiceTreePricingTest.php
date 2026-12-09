@@ -63,6 +63,40 @@ class ServiceTreePricingTest extends TestCase
         $service->products()->attach($this->serviceProduct->id);
     }
 
+    public function test_admin_tree_palm_save_accepts_show_tree_options_alias(): void
+    {
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/settings/tree-palm-pricing', [
+                'show_tree_options' => true,
+                'price_per_tree' => 100,
+                'price_per_palm_tree' => 100,
+                'price_includes' => [
+                    'labor' => true,
+                    'transportation' => true,
+                    'delivery' => true,
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.show_on_client_products_services', true)
+            ->assertJsonPath('data.price_per_tree', 100);
+    }
+
+    public function test_admin_tree_palm_save_keeps_toggle_when_mobile_omits_show_field(): void
+    {
+        ServiceTreePricing::saveGlobal(true, 40, 60);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/settings/tree-palm-pricing', [
+                'price_per_tree' => 100,
+                'price_per_palm_tree' => 100,
+                'price_includes' => [
+                    'labor' => true,
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.show_on_client_products_services', true);
+    }
+
     public function test_admin_can_configure_tree_palm_pricing_on_dedicated_ui_api(): void
     {
         $this->actingAs($this->admin, 'sanctum')

@@ -761,12 +761,16 @@ final class ServiceTreePricing
     {
         foreach ([
             'show_on_client_products_services',
+            'show_tree_options',
+            'showTreeOptions',
             'show_on_customer_service_products',
             'show_on_client',
             'showOnClientProductsServices',
         ] as $key) {
-            if ($request->has($key)) {
-                return filter_var($request->input($key), FILTER_VALIDATE_BOOLEAN);
+            if ($request->has($key) && $request->input($key) !== null && $request->input($key) !== '') {
+                $parsed = filter_var($request->input($key), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+                return $parsed ?? (bool) $request->input($key);
             }
         }
 
@@ -803,8 +807,17 @@ final class ServiceTreePricing
             $nested = is_array($decoded) ? $decoded : null;
         }
         if (is_array($nested)) {
-            if (array_key_exists('show', $nested) && ! $request->has('show_on_client_products_services')) {
-                $request->merge(['show_on_client_products_services' => filter_var($nested['show'], FILTER_VALIDATE_BOOLEAN)]);
+            foreach (['show', 'show_tree_options', 'show_on_client_products_services'] as $nestedShowKey) {
+                if (array_key_exists($nestedShowKey, $nested) && ! $request->has('show_on_client_products_services')) {
+                    $request->merge([
+                        'show_on_client_products_services' => filter_var(
+                            $nested[$nestedShowKey],
+                            FILTER_VALIDATE_BOOLEAN,
+                            FILTER_NULL_ON_FAILURE
+                        ) ?? (bool) $nested[$nestedShowKey],
+                    ]);
+                    break;
+                }
             }
             if (array_key_exists('price_per_tree', $nested) && ! $request->has('price_per_tree')) {
                 $request->merge(['price_per_tree' => $nested['price_per_tree']]);
@@ -812,6 +825,20 @@ final class ServiceTreePricing
             if (array_key_exists('price_per_palm_tree', $nested) && ! $request->has('price_per_palm_tree')) {
                 $request->merge(['price_per_palm_tree' => $nested['price_per_palm_tree']]);
             }
+        }
+
+        if (! $request->has('show_on_client_products_services')) {
+            $request->merge([
+                'show_on_client_products_services' => (bool) self::globalConfig()['show_tree_options'],
+            ]);
+        } else {
+            $request->merge([
+                'show_on_client_products_services' => filter_var(
+                    $request->input('show_on_client_products_services'),
+                    FILTER_VALIDATE_BOOLEAN,
+                    FILTER_NULL_ON_FAILURE
+                ) ?? (bool) $request->input('show_on_client_products_services'),
+            ]);
         }
     }
 
