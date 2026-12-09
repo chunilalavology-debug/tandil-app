@@ -65,8 +65,22 @@ class AdminProductOrderApiTest extends TestCase
         $this->withToken($token)
             ->getJson('/api/admin/product-orders')
             ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.screen_title', 'Product Orders')
             ->assertJsonPath('data.summary.total', 1)
             ->assertJsonFragment(['order_id' => $order->id]);
+
+        $this->withToken($token)
+            ->getJson('/api/admin/product-orders/'.$fulfillment->id)
+            ->assertOk()
+            ->assertJsonPath('data.order.id', $fulfillment->id)
+            ->assertJsonPath('data.order.fulfillment_type', 'admin_product');
+
+        $this->withToken($token)
+            ->getJson('/api/admin/product-orders/'.$fulfillment->id.'/track')
+            ->assertOk()
+            ->assertJsonPath('data.fulfillment_type', 'admin_product')
+            ->assertJsonStructure(['data' => ['timeline', 'tracking_layout']]);
 
         $this->withToken($token)
             ->postJson('/api/admin/product-orders/'.$fulfillment->id.'/status', [
@@ -82,6 +96,14 @@ class AdminProductOrderApiTest extends TestCase
 
         $fulfillment->refresh();
         $this->assertNotEmpty($fulfillment->delivery_otp);
+
+        $this->withToken($token)
+            ->postJson('/api/admin/product-orders/'.$fulfillment->id.'/resend-delivery-otp')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.order.status', VendorOrderStatus::Shipped->value);
+
+        $fulfillment->refresh();
 
         $this->withToken($token)
             ->postJson('/api/admin/product-orders/'.$fulfillment->id.'/confirm-delivery', [

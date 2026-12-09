@@ -179,33 +179,45 @@ final class ProductAreaPricing
 
     public static function platformListItem(Product $product): array
     {
-        $base = self::serviceAreaPricingListItem($product);
+        $adminDetail = '/api/admin/catalog/products/'.$product->id.'/area-pricing';
+        $base = self::serviceAreaPricingListItem($product, null, $adminDetail);
         $type = strtolower((string) ($product->type ?? 'product'));
         $configured = (bool) $base['area_pricing_configured'];
 
         return array_merge($base, [
             'product_id' => (int) $product->id,
+            'ownership' => 'admin_catalog',
+            'vendor_id' => null,
             'item_type' => $type === 'service' ? 'service' : 'product',
             'type_label' => $type === 'service' ? 'Service' : 'Product',
             'pricing_status' => $configured ? 'set' : 'not_set',
             'pricing_status_label' => $configured ? 'Pricing set' : 'Pricing not set',
-            'detail_endpoint' => '/api/admin/catalog/products/'.$product->id.'/area-pricing',
+            'detail_endpoint' => $adminDetail,
             'image_url' => $product->image_url,
         ]);
     }
 
     public static function platformManagePayload(Product $product): array
     {
-        $payload = self::vendorManagePayload($product);
         $isService = strtolower((string) ($product->type ?? '')) === 'service';
+        $productId = (int) $product->id;
+        $name = (string) $product->name;
 
-        return array_merge($payload, [
+        return array_merge(self::areaPricingFormPayload($product), [
             'screen_title' => 'Manage admin pricing',
-            'screen_description' => 'AREA-BASED PRICING — Set Price per m² and/or Fixed price for this admin-owned listing.',
+            'screen_description' => 'AREA-BASED PRICING — Set Price per m² and/or Fixed price for this admin-owned product or service.',
             'applies_to' => 'admin_owned_catalog',
+            'ownership' => 'admin_catalog',
+            'context' => 'admin_platform_catalog',
+            'vendor_id' => null,
             'item_type' => $isService ? 'service' : 'product',
-            'save_endpoint' => '/api/admin/catalog/products/'.$product->id.'/area-pricing',
-            'save_hint' => 'Per-product m² / fixed pricing applies on the customer app when “Show on client” is on.',
+            'product_id' => $productId,
+            'id' => $productId,
+            'product_name' => $name,
+            'service_id' => $isService ? $productId : null,
+            'service_name' => $isService ? $name : null,
+            'save_endpoint' => '/api/admin/catalog/products/'.$productId.'/area-pricing',
+            'save_hint' => 'Per-listing m² / fixed pricing for admin catalog only (not vendor marketplace).',
         ]);
     }
 
@@ -243,16 +255,23 @@ final class ProductAreaPricing
      *
      * @return array<string, mixed>
      */
-    public static function serviceAreaPricingListItem(Product $product, ?int $adminVendorId = null): array
-    {
+    public static function serviceAreaPricingListItem(
+        Product $product,
+        ?int $adminVendorId = null,
+        ?string $detailEndpointOverride = null
+    ): array {
         $catalog = round((float) $product->price, 2);
         $config = self::configExpanded((int) $product->id);
         $perM2 = $config['enable_per_m2'] ? round((float) $config['per_m2_price'], 2) : null;
 
         $serviceId = (int) $product->id;
-        $detailEndpoint = $adminVendorId !== null
-            ? '/api/admin/vendors/'.$adminVendorId.'/services/'.$serviceId.'/area-pricing'
-            : '/api/vendor/services/'.$serviceId.'/area-pricing';
+        if ($detailEndpointOverride !== null) {
+            $detailEndpoint = $detailEndpointOverride;
+        } elseif ($adminVendorId !== null) {
+            $detailEndpoint = '/api/admin/vendors/'.$adminVendorId.'/services/'.$serviceId.'/area-pricing';
+        } else {
+            $detailEndpoint = '/api/vendor/services/'.$serviceId.'/area-pricing';
+        }
 
         return [
             'id' => $serviceId,
@@ -306,7 +325,12 @@ final class ProductAreaPricing
         ];
     }
 
-    public static function vendorManagePayload(Product $product): array
+    /**
+     * Shared m² / fixed form fields (no route or ownership context).
+     *
+     * @return array<string, mixed>
+     */
+    private static function areaPricingFormPayload(Product $product): array
     {
         $config = self::configExpanded((int) $product->id);
         if (! $config['configured']) {
@@ -335,12 +359,6 @@ final class ProductAreaPricing
         ];
 
         return [
-            'screen_title' => 'Area pricing for this service',
-            'screen_description' => 'Set this service’s m² rate (and optional fixed price). Shown on the customer product detail when “Show on client” is on.',
-            'service_id' => (int) $product->id,
-            'id' => (int) $product->id,
-            'service_name' => (string) $product->name,
-            'product_name' => (string) $product->name,
             'catalog_price' => $catalog,
             'catalog_price_label' => ServiceAreaPricing::formatMoney($catalog),
             'area_pricing_configured' => (bool) $config['configured'],
@@ -368,9 +386,21 @@ final class ProductAreaPricing
                 'total_label' => ServiceAreaPricing::formatMoney(round(100 * $perM2, 2)),
                 'formula' => '100 m² × '.ServiceAreaPricing::formatMoney($perM2).' = '.ServiceAreaPricing::formatMoney(round(100 * $perM2, 2)),
             ] : null,
+        ];
+    }
+
+    public static function vendorManagePayload(Product $product): array
+    {
+        return array_merge(self::areaPricingFormPayload($product), [
+            'screen_title' => 'Area pricing for this service',
+            'screen_description' => 'Set this service’s m² rate (and optional fixed price). Shown on the customer product detail when “Show on client” is on.',
+            'service_id' => (int) $product->id,
+            'id' => (int) $product->id,
+            'service_name' => (string) $product->name,
+            'product_name' => (string) $product->name,
             'save_hint' => 'Per-service m² pricing applies on the customer app when “Show on client” is on.',
             'save_endpoint' => '/api/vendor/services/'.$product->id.'/area-pricing',
-        ];
+        ]);
     }
 
     /**

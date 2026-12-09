@@ -1,10 +1,10 @@
 {
   "info": {
-        "name": "Tandil Backend v6.4.4",
-        "description": "Tandil Backend API. Env: base_url, token, vendor_id, product_id.\n\nHierarchy: main folders (Client Dashboard, Admin Dashboard, …) → subfolders → APIs.\n\n**v6.4.4:** GET `/api/supervisor/assignments/{id}` — full shop `order`, `order_item`, `product` (name, description, image, duration), `product_name`, `order_number`.\n\n**v6.4.3:** Admin POST send-to-client — **only** JSON keys `status`, `supervisor_notes`, `recommendations` (extra keys rejected).\n\n**v6.4.2:** send-to-client accepts status + supervisor fields.\n\n**v6.4.1:** Admin send-to-client returns `client_report` payload.\n\n**v6.4.0:** Admin PUT technician/supervisor reports — no `status` in body.\n\n**v6.3.9:** Supervisor **PUT** `/api/supervisor/reports/{id}` — `notes`, `recommendations[]`.\n\n**v6.3.8:** Admin report PUT — `notes`, `before_photo`, `after_photo`.\n\n**v6.3.7:** Admin edit technician/supervisor reports — full form-data (notes, checklist, recommendations, products, visit_status, before/after photos, delete_photo_ids). GET `/reports` exposes `technician_edit` / `supervisor_edit` field catalogs.\n\n**v6.3.6:** Admin order Reports tab — PATCH `/status`, PUT `/reports/technician` & `/reports/supervisor`, POST `/reports/send-to-client`; GET `/reports` adds `service_status`, `admin_actions`, `context`.\n\n**v6.3.5:** Admin mobile orders — `GET /api/admin/orders/{id}`, `/track`, `/reports`; `GET .../dashboard/order-statistics/orders` rows include `actions.overview|tracking|reports`. Admin notifications inbox defaults to **self** (omit `scope`); cross-user lists use `?scope=statistics|all_users|delivery` (broadcasts deduped by `meta.broadcast_id` on statistics). Vendor `POST /api/vendor/auth/register` accepts optional push fields (`token` / `expo_push_token`, `platform`, `device_id`) → `device_push_tokens` before approval lifecycle push.\n\n**v6.3.4:** Expo Android — register `ExponentPushToken[...]` with `platform: android`; Laravel sends via exp.host (no server FCM keys). Optional `EXPO_ANDROID_CHANNEL_ID=tandil_default`.\n\n**v6.3.3:** `POST /api/auth/device-token` — only `token` is required; `platform` recommended. Postman examples omit optional `device_id`, `app_version`, `locale`.\n\n**v6.3.2:** Expo push — `ExponentPushToken[...]` on `device_push_tokens` is sent via `https://exp.host/--/api/v2/push/send` (not direct APNs). When a client order becomes **paid**, all **admin** users get DB notification `type: new_paid_order` + push to their tokens. Native iOS hex tokens still use APNs. Env: `EXPO_PUSH_ENABLED`, optional `EXPO_ACCESS_TOKEN`.\n\n**v6.3.1:** Device push tokens — POST/DELETE `/api/auth/device-token` and `/api/user/device-token`. Push tap data: `type`, `order_id`, `visit_id`, `subscription_id` (no `notification_id`).\n\n**v6.3.0:** Vendor/admin **service-pricing multiselect** — `enable_fixed_price`, `enable_per_m2`, `fixed_price`, `per_m2_price` (+ GET `area_pricing_settings`, `price_per_m2`). Legacy single-mode: `pricing_type` + `price`. Shop product detail: `pricing_type` multi + `price_per_m2` / breakdown. Cart: `area_pricing_mode` (`fixed`|`per_m2`) when both enabled.\n\n**v6.2.1:** Admin vendor pricing split `/pricing/service` + `/pricing/tree-palm`.\n\nAfter adding APIs: append in the correct subfolder, then optionally run:\n  php scripts/force_sort_postman_collection.php\n  php scripts/smoke_postman_number_order.php\n\nLAST_SORTED_AT: 2026-10-27T00:00:00Z\nCOLLECTION_ID: 298aa033-ad49-476b-96e3-9deff814dc55",
+        "name": "Tandil Backend v6.4.5",
+        "description": "Tandil Backend API. Env: base_url, token, vendor_id, product_id, admin_product_fulfillment_id.\n\nHierarchy: main folders (Client Dashboard, Admin Dashboard, …) → subfolders → APIs.\n\n**v6.4.5:** Admin catalog **Screen 2** — `GET /api/admin/catalog/product-pricing`, `GET|POST|PUT /api/admin/catalog/products/{product_id}/area-pricing` (`ownership: admin_catalog`, no vendor URLs). Admin product orders — `GET /api/admin/product-orders`, `GET .../{fulfillment_id}`, `.../track`, `POST .../status`, `.../confirm-delivery`, `.../resend-delivery-otp` (`fulfillment_type: admin_product`). Screen 1 tree/palm: `/api/admin/settings/tree-palm-pricing`. Vendor tree/palm (admin manages vendor): `/api/admin/vendors/{vendor_id}/pricing/tree-palm`.\n\n**v6.4.4:** GET `/api/supervisor/assignments/{id}` — full shop `order`, `order_item`, `product` (name, description, image, duration), `product_name`, `order_number`.\n\n**v6.4.3:** Admin POST send-to-client — **only** JSON keys `status`, `supervisor_notes`, `recommendations` (extra keys rejected).\n\n**v6.4.2:** send-to-client accepts status + supervisor fields.\n\n**v6.4.1:** Admin send-to-client returns `client_report` payload.\n\n**v6.4.0:** Admin PUT technician/supervisor reports — no `status` in body.\n\n**v6.3.9:** Supervisor **PUT** `/api/supervisor/reports/{id}` — `notes`, `recommendations[]`.\n\n**v6.3.8:** Admin report PUT — `notes`, `before_photo`, `after_photo`.\n\n**v6.3.7:** Admin edit technician/supervisor reports — full form-data (notes, checklist, recommendations, products, visit_status, before/after photos, delete_photo_ids). GET `/reports` exposes `technician_edit` / `supervisor_edit` field catalogs.\n\n**v6.3.6:** Admin order Reports tab — PATCH `/status`, PUT `/reports/technician` & `/reports/supervisor`, POST `/reports/send-to-client`; GET `/reports` adds `service_status`, `admin_actions`, `context`.\n\n**v6.3.5:** Admin mobile orders — `GET /api/admin/orders/{id}`, `/track`, `/reports`; `GET .../dashboard/order-statistics/orders` rows include `actions.overview|tracking|reports`. Admin notifications inbox defaults to **self** (omit `scope`); cross-user lists use `?scope=statistics|all_users|delivery` (broadcasts deduped by `meta.broadcast_id` on statistics). Vendor `POST /api/vendor/auth/register` accepts optional push fields (`token` / `expo_push_token`, `platform`, `device_id`) → `device_push_tokens` before approval lifecycle push.\n\n**v6.3.4:** Expo Android — register `ExponentPushToken[...]` with `platform: android`; Laravel sends via exp.host (no server FCM keys). Optional `EXPO_ANDROID_CHANNEL_ID=tandil_default`.\n\n**v6.3.3:** `POST /api/auth/device-token` — only `token` is required; `platform` recommended. Postman examples omit optional `device_id`, `app_version`, `locale`.\n\n**v6.3.2:** Expo push — `ExponentPushToken[...]` on `device_push_tokens` is sent via `https://exp.host/--/api/v2/push/send` (not direct APNs). When a client order becomes **paid**, all **admin** users get DB notification `type: new_paid_order` + push to their tokens. Native iOS hex tokens still use APNs. Env: `EXPO_PUSH_ENABLED`, optional `EXPO_ACCESS_TOKEN`.\n\n**v6.3.1:** Device push tokens — POST/DELETE `/api/auth/device-token` and `/api/user/device-token`. Push tap data: `type`, `order_id`, `visit_id`, `subscription_id` (no `notification_id`).\n\n**v6.3.0:** Vendor/admin **service-pricing multiselect** — `enable_fixed_price`, `enable_per_m2`, `fixed_price`, `per_m2_price` (+ GET `area_pricing_settings`, `price_per_m2`). Legacy single-mode: `pricing_type` + `price`. Shop product detail: `pricing_type` multi + `price_per_m2` / breakdown. Cart: `area_pricing_mode` (`fixed`|`per_m2`) when both enabled.\n\n**v6.2.1:** Admin vendor pricing split `/pricing/service` + `/pricing/tree-palm`.\n\nAfter adding APIs: append in the correct subfolder, then optionally run:\n  php scripts/force_sort_postman_collection.php\n  php scripts/smoke_postman_number_order.php\n\nLAST_SORTED_AT: 2026-10-27T00:00:00Z\nCOLLECTION_ID: 298aa033-ad49-476b-96e3-9deff814dc55",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
         "_exporter_id": "tandil-safe-298aa033",
-        "version": "6.4.4",
+        "version": "6.4.5",
         "_postman_id": "298aa033-ad49-476b-96e3-9deff814dc55"
   },
   "item": [
@@ -9138,8 +9138,8 @@
                             "description": "All Settings (Mobile) requests. Wrapped so Postman cannot float Legal above these APIs."
                         },
                         {
-                            "name": "03. Admin catalog area pricing (screen 2)",
-                            "description": "Per admin-owned product/service — m² + fixed (vendor_id null).\n\n| Step | Method | Path |\n|------|--------|------|\n| List | GET | `/api/admin/catalog/product-pricing?type=all|product|service&search=` |\n| Edit | GET | `/api/admin/catalog/products/{product_id}/area-pricing` |\n| Save | POST/PUT | same |\n\nAuth: Bearer {{token}}.",
+                            "name": "03. Screen 2 — Admin catalog m²/fixed (admin products only)",
+                            "description": "**Admin platform catalog only** — POST /api/admin/products (no vendor). Not vendor marketplace.\n\n| Step | Method | Path |\n|------|--------|------|\n| List | GET | `/api/admin/catalog/product-pricing?type=all|product|service&search=` |\n| Edit | GET | `/api/admin/catalog/products/{product_id}/area-pricing` |\n| Save | POST/PUT | same |\n\nAuth: Bearer {{token}}. Responses use `ownership: admin_catalog`, `vendor_id: null`.",
                             "item": [
                                 {
                                     "name": "01. List admin catalog for pricing",
@@ -9154,11 +9154,28 @@
                                             "host": ["{{base_url}}"],
                                             "path": ["api", "admin", "catalog", "product-pricing"],
                                             "query": [
-                                                { "key": "type", "value": "all" },
-                                                { "key": "search", "value": "" }
+                                                { "key": "type", "value": "all", "description": "all | product | service" },
+                                                { "key": "search", "value": "", "description": "optional name filter" }
                                             ]
+                                        },
+                                        "description": "GET {{base_url}}/api/admin/catalog/product-pricing\n\nAdmin-owned listings only (`vendor_id` null). Response: `success`, `data.screen_title`, `data.ownership` = `admin_catalog`, `data.items[]` with `product_id`, `detail_endpoint` → `/api/admin/catalog/products/{id}/area-pricing`."
+                                    },
+                                    "event": [
+                                        {
+                                            "listen": "test",
+                                            "script": {
+                                                "type": "text/javascript",
+                                                "exec": [
+                                                    "if (pm.response.code === 200) {",
+                                                    "    var items = (pm.response.json().data || {}).items || [];",
+                                                    "    if (items.length && items[0].product_id) {",
+                                                    "        pm.collectionVariables.set('product_id', String(items[0].product_id));",
+                                                    "    }",
+                                                    "}"
+                                                ]
+                                            }
                                         }
-                                    }
+                                    ]
                                 },
                                 {
                                     "name": "02. Get area pricing for one listing",
@@ -9172,7 +9189,8 @@
                                             "raw": "{{base_url}}/api/admin/catalog/products/{{product_id}}/area-pricing",
                                             "host": ["{{base_url}}"],
                                             "path": ["api", "admin", "catalog", "products", "{{product_id}}", "area-pricing"]
-                                        }
+                                        },
+                                        "description": "GET {{base_url}}/api/admin/catalog/products/{{product_id}}/area-pricing\n\nResponse `data`: `ownership`, `vendor_id` null, `save_endpoint` (admin catalog only), m²/fixed toggles, `price_includes`."
                                     }
                                 },
                                 {
@@ -9192,14 +9210,15 @@
                                             "raw": "{{base_url}}/api/admin/catalog/products/{{product_id}}/area-pricing",
                                             "host": ["{{base_url}}"],
                                             "path": ["api", "admin", "catalog", "products", "{{product_id}}", "area-pricing"]
-                                        }
+                                        },
+                                        "description": "POST or PUT {{base_url}}/api/admin/catalog/products/{{product_id}}/area-pricing\n\nSame JSON body as GET form. Not for vendor marketplace SKUs."
                                     }
                                 }
                             ]
                         },
                         {
                             "name": "04. Admin product orders (OTP fulfillment)",
-                            "description": "Platform / instant admin catalog orders — list, status, delivery OTP (like vendor products).\n\n| Action | Method | Path |\n|--------|--------|------|\n| List | GET | `/api/admin/product-orders` |\n| Detail | GET | `/api/admin/product-orders/{id}` |\n| Track | GET | `/api/admin/product-orders/{id}/track` |\n| Status | PATCH/POST | `/api/admin/product-orders/{id}/status` |\n| Confirm OTP | POST | `/api/admin/product-orders/{id}/confirm-delivery` body `otp` |\n| Resend OTP | POST | `/api/admin/product-orders/{id}/resend-delivery-otp` |",
+                            "description": "Paid **admin catalog-only** shop orders (`fulfillment_type: admin_product`). Path `{id}` = **`admin_product_fulfillment_id`** (not shop `order_id`).\n\nBase: `{{base_url}}/api/admin/product-orders`",
                             "item": [
                                 {
                                     "name": "01. List admin product orders",
@@ -9210,18 +9229,68 @@
                                             { "key": "Accept", "value": "application/json" }
                                         ],
                                         "url": {
-                                            "raw": "{{base_url}}/api/admin/product-orders?status=&search=",
+                                            "raw": "{{base_url}}/api/admin/product-orders?status=&search=&per_page=15",
                                             "host": ["{{base_url}}"],
                                             "path": ["api", "admin", "product-orders"],
                                             "query": [
-                                                { "key": "status", "value": "" },
-                                                { "key": "search", "value": "" }
+                                                { "key": "status", "value": "", "description": "VendorOrderStatus value e.g. pending, shipped" },
+                                                { "key": "search", "value": "" },
+                                                { "key": "per_page", "value": "15" }
                                             ]
+                                        },
+                                        "description": "GET {{base_url}}/api/admin/product-orders\n\nResponse: `data.summary`, `data.items[]` with `id` (fulfillment), `order_id` (shop), `fulfillment_type: admin_product`."
+                                    },
+                                    "event": [
+                                        {
+                                            "listen": "test",
+                                            "script": {
+                                                "type": "text/javascript",
+                                                "exec": [
+                                                    "if (pm.response.code === 200) {",
+                                                    "    var items = (pm.response.json().data || {}).items || [];",
+                                                    "    if (items.length && items[0].id) {",
+                                                    "        pm.collectionVariables.set('admin_product_fulfillment_id', String(items[0].id));",
+                                                    "    }",
+                                                    "}"
+                                                ]
+                                            }
                                         }
+                                    ]
+                                },
+                                {
+                                    "name": "02. Get admin product order detail",
+                                    "request": {
+                                        "method": "GET",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" }
+                                        ],
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "product-orders", "{{admin_product_fulfillment_id}}"]
+                                        },
+                                        "description": "GET {{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}"
                                     }
                                 },
                                 {
-                                    "name": "02. Update order status",
+                                    "name": "03. Track admin product order",
+                                    "request": {
+                                        "method": "GET",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" }
+                                        ],
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/track",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "product-orders", "{{admin_product_fulfillment_id}}", "track"]
+                                        },
+                                        "description": "GET {{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/track — timeline + delivery_otp summary."
+                                    }
+                                },
+                                {
+                                    "name": "04. Update order status",
                                     "request": {
                                         "method": "POST",
                                         "header": [
@@ -9231,17 +9300,34 @@
                                         ],
                                         "body": {
                                             "mode": "raw",
-                                            "raw": "{\n  \"status\": \"confirmed\",\n  \"note\": \"Confirmed by admin\"\n}"
+                                            "raw": "{\n  \"status\": \"confirmed\",\n  \"note\": \"Confirmed by admin\",\n  \"tracking_number\": \"TRK-001\"\n}"
                                         },
                                         "url": {
-                                            "raw": "{{base_url}}/api/admin/product-orders/{{order_id}}/status",
+                                            "raw": "{{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/status",
                                             "host": ["{{base_url}}"],
-                                            "path": ["api", "admin", "product-orders", "{{order_id}}", "status"]
-                                        }
+                                            "path": ["api", "admin", "product-orders", "{{admin_product_fulfillment_id}}", "status"]
+                                        },
+                                        "description": "POST or PATCH {{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/status — use `shipped` to issue delivery OTP."
                                     }
                                 },
                                 {
-                                    "name": "03. Confirm delivery with OTP",
+                                    "name": "05. Resend delivery OTP",
+                                    "request": {
+                                        "method": "POST",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" }
+                                        ],
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/resend-delivery-otp",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "product-orders", "{{admin_product_fulfillment_id}}", "resend-delivery-otp"]
+                                        },
+                                        "description": "POST {{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/resend-delivery-otp — order must be `shipped`; invalidates previous OTP."
+                                    }
+                                },
+                                {
+                                    "name": "06. Confirm delivery with OTP",
                                     "request": {
                                         "method": "POST",
                                         "header": [
@@ -9254,17 +9340,18 @@
                                             "raw": "{\n  \"otp\": \"123456\"\n}"
                                         },
                                         "url": {
-                                            "raw": "{{base_url}}/api/admin/product-orders/{{order_id}}/confirm-delivery",
+                                            "raw": "{{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/confirm-delivery",
                                             "host": ["{{base_url}}"],
-                                            "path": ["api", "admin", "product-orders", "{{order_id}}", "confirm-delivery"]
-                                        }
+                                            "path": ["api", "admin", "product-orders", "{{admin_product_fulfillment_id}}", "confirm-delivery"]
+                                        },
+                                        "description": "POST {{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/confirm-delivery — body `{ \"otp\": \"...\" }` (latest OTP after resend)."
                                     }
                                 }
                             ]
                         },
                         {
-                            "name": "02. Per-service area pricing (admin — preferred)",
-                            "description": "Admin mirror of vendor **08c**. Auth: Bearer {{token}} (admin).\n\n| Step | Method | Path |\n|------|--------|------|\n| List vendors | GET | `/api/admin/vendors/area-pricing` |\n| List vendor services | GET | `/api/admin/vendors/{vendor_id}/services/area-pricing` |\n| Edit one service | GET | `/api/admin/vendors/{vendor_id}/services/{service_id}/area-pricing` |\n| Save | POST/PUT | same as GET edit path |\n| **Vendor tree/palm (whole catalog)** | GET/POST/PUT | `/api/admin/vendors/{vendor_id}/pricing/tree-palm` |\n\n**Legacy alias:** `/api/admin/vendors/{vendor_id}/products/area-pricing` and `.../products/{service_id}/area-pricing` (same handlers).\n\nBody matches vendor **08c** save (show_on_client_products_services, enable_fixed_price, enable_per_m2, fixed_price, per_m2_price, price_includes). Tree/palm vendor-wide body matches `/api/vendor/settings/tree-palm-pricing`.",
+                            "name": "02. Admin manages vendor catalog (not screen 2)",
+                            "description": "**Separate from Screen 2 (folder 03).** Admin edits a **vendor’s** marketplace services + vendor-wide tree/palm. Auth: Bearer {{token}} (admin).\n\n| Step | Method | Path |\n|------|--------|------|\n| List vendors | GET | `/api/admin/vendors/area-pricing` |\n| List vendor services | GET | `/api/admin/vendors/{vendor_id}/services/area-pricing` |\n| Edit one service | GET | `/api/admin/vendors/{vendor_id}/services/{service_id}/area-pricing` |\n| Save | POST/PUT | same as GET edit path |\n| Vendor tree/palm | GET/POST/PUT | `/api/admin/vendors/{vendor_id}/pricing/tree-palm` |\n\n**Legacy alias:** `/api/admin/vendors/{vendor_id}/products/area-pricing`.\n\nFor **admin-owned** products use folder **03** (`/api/admin/catalog/...`) only.",
                             "item": [
                                 {
                                     "name": "01. List vendors (area pricing)",
@@ -31389,6 +31476,12 @@
       "key": "order_id",
       "value": "1",
       "type": "string"
+    },
+    {
+      "key": "admin_product_fulfillment_id",
+      "value": "1",
+      "type": "string",
+      "description": "admin_product_order_fulfillments.id — set from 05 → 04 → 01 List admin product orders (items[].id). Not shop order_id."
     },
     {
       "key": "tip_id",

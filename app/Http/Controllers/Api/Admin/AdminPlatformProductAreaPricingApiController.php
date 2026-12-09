@@ -49,7 +49,9 @@ class AdminPlatformProductAreaPricingApiController extends Controller
 
         return ApiResponse::success('Admin catalog products for pricing retrieved.', [
             'screen_title' => 'Admin product pricing',
-            'screen_description' => 'These prices apply to admin-owned catalog listings (vendor_id null). Tree/palm add-ons use /api/admin/settings/tree-palm-pricing.',
+            'screen_description' => 'Admin catalog only — platform products/services you create (not vendor marketplace). Tree/palm add-ons: screen 1 settings API.',
+            'applies_to' => 'admin_owned_catalog',
+            'ownership' => 'admin_catalog',
             'tree_palm_endpoint' => '/api/admin/settings/tree-palm-pricing',
             'items' => $items,
         ]);

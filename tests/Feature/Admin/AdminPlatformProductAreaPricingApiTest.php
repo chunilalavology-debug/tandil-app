@@ -36,11 +36,18 @@ class AdminPlatformProductAreaPricingApiTest extends TestCase
             'name' => 'Outdoor Interlock Tiles',
         ]);
 
-        $this->withToken($token)
+        $listResponse = $this->withToken($token)
             ->getJson('/api/admin/catalog/product-pricing?type=product')
             ->assertOk()
             ->assertJsonPath('data.screen_title', 'Admin product pricing')
-            ->assertJsonFragment(['product_id' => $product->id, 'pricing_status' => 'not_set']);
+            ->assertJsonPath('data.ownership', 'admin_catalog')
+            ->assertJsonFragment(['product_id' => $product->id, 'pricing_status' => 'not_set', 'vendor_id' => null]);
+
+        $this->assertStringNotContainsString(
+            '/api/vendor/',
+            $listResponse->getContent(),
+            'Admin catalog pricing list must not reference vendor APIs.'
+        );
 
         $this->withToken($token)
             ->postJson('/api/admin/catalog/products/'.$product->id.'/area-pricing', [
@@ -59,6 +66,23 @@ class AdminPlatformProductAreaPricingApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.enable_per_m2', true)
             ->assertJsonPath('data.per_m2_price', 20);
+
+        $showResponse = $this->withToken($token)
+            ->getJson('/api/admin/catalog/products/'.$product->id.'/area-pricing')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.id', $product->id)
+            ->assertJsonPath('data.ownership', 'admin_catalog')
+            ->assertJsonPath('data.vendor_id', null)
+            ->assertJsonPath('data.save_endpoint', '/api/admin/catalog/products/'.$product->id.'/area-pricing')
+            ->assertJsonPath('data.enable_fixed_price', true)
+            ->assertJsonPath('data.fixed_price', 100);
+
+        $this->assertStringNotContainsString(
+            '/api/vendor/',
+            $showResponse->getContent(),
+            'Admin catalog pricing form must not reference vendor APIs.'
+        );
 
         $this->assertTrue(ProductAreaPricing::isConfigured($product->id));
     }
