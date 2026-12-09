@@ -32,6 +32,7 @@ final class OrderVendorNotifier
             ]) ?? $order;
 
             app(VendorOrderSyncService::class)->syncFromOrder($order);
+            app(\App\Services\Admin\AdminProductOrderSyncService::class)->syncFromOrder($order);
 
             $mappings = VendorOrderMapping::query()
                 ->with('vendor.user')

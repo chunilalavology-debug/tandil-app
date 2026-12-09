@@ -140,11 +140,73 @@ final class ProductAreaPricing
 
     public static function showOnClient(Product $product): bool
     {
-        if ((int) ($product->vendor_id ?? 0) <= 0 || ! self::isConfigured((int) $product->id)) {
+        if (! self::isConfigured((int) $product->id)) {
             return false;
         }
 
         return (bool) self::configExpanded((int) $product->id)['show_on_client_products_services'];
+    }
+
+    /**
+     * Admin-owned catalog (POST /api/admin/products — no vendor_id).
+     *
+     * @return Builder<Product>
+     */
+    public static function platformCatalogProductsQuery(): Builder
+    {
+        return Product::query()
+            ->whereNull('vendor_id')
+            ->whereIn('type', ['product', 'service'])
+            ->where('status', 'active')
+            ->orderBy('name');
+    }
+
+    public static function resolvePlatformProduct(int $productId): Product
+    {
+        $product = Product::query()
+            ->where('id', $productId)
+            ->whereNull('vendor_id')
+            ->where('status', 'active')
+            ->whereIn('type', ['product', 'service'])
+            ->first();
+
+        if ($product === null) {
+            abort(404, 'Admin catalog product or service not found.');
+        }
+
+        return $product;
+    }
+
+    public static function platformListItem(Product $product): array
+    {
+        $base = self::serviceAreaPricingListItem($product);
+        $type = strtolower((string) ($product->type ?? 'product'));
+        $configured = (bool) $base['area_pricing_configured'];
+
+        return array_merge($base, [
+            'product_id' => (int) $product->id,
+            'item_type' => $type === 'service' ? 'service' : 'product',
+            'type_label' => $type === 'service' ? 'Service' : 'Product',
+            'pricing_status' => $configured ? 'set' : 'not_set',
+            'pricing_status_label' => $configured ? 'Pricing set' : 'Pricing not set',
+            'detail_endpoint' => '/api/admin/catalog/products/'.$product->id.'/area-pricing',
+            'image_url' => $product->image_url,
+        ]);
+    }
+
+    public static function platformManagePayload(Product $product): array
+    {
+        $payload = self::vendorManagePayload($product);
+        $isService = strtolower((string) ($product->type ?? '')) === 'service';
+
+        return array_merge($payload, [
+            'screen_title' => 'Manage admin pricing',
+            'screen_description' => 'AREA-BASED PRICING — Set Price per m² and/or Fixed price for this admin-owned listing.',
+            'applies_to' => 'admin_owned_catalog',
+            'item_type' => $isService ? 'service' : 'product',
+            'save_endpoint' => '/api/admin/catalog/products/'.$product->id.'/area-pricing',
+            'save_hint' => 'Per-product m² / fixed pricing applies on the customer app when “Show on client” is on.',
+        ]);
     }
 
     public static function requiresAreaBeforeCheckout(Product $product): bool

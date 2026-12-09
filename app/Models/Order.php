@@ -131,6 +131,11 @@ class Order extends Model
         );
     }
 
+    public function adminProductFulfillment()
+    {
+        return $this->hasOne(AdminProductOrderFulfillment::class);
+    }
+
     /**
      * Get all transactions for this order.
      */

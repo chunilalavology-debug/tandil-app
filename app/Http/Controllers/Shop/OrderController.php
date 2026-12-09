@@ -106,14 +106,20 @@ class OrderController extends Controller
                 ?? $order->vendorMappings()->latest('id')->first();
             $deliveryOtp = app(\App\Services\Vendor\VendorDeliveryOtpService::class)
                 ->otpPayloadForCustomer($mapping);
+        } elseif ($fulfillmentType === OrderFulfillmentType::ADMIN_PRODUCT) {
+            $fulfillment = $order->adminProductFulfillment
+                ?? $order->adminProductFulfillment()->first();
+            $deliveryOtp = app(\App\Services\Admin\AdminProductDeliveryOtpService::class)
+                ->otpPayloadForCustomer($fulfillment);
         }
         $otpCode = is_array($deliveryOtp) ? ($deliveryOtp['otp'] ?? $deliveryOtp['code'] ?? null) : null;
+        $usesOtp = in_array($fulfillmentType, [OrderFulfillmentType::PRODUCT, OrderFulfillmentType::ADMIN_PRODUCT], true);
 
         $data = $order->toArray();
         $data['shipping_address'] = $order->getShippingAddressForApi();
         $data['order_number'] = $order->publicOrderNumber();
         $data['fulfillment_type'] = $fulfillmentType;
-        $data['uses_delivery_otp'] = $fulfillmentType === OrderFulfillmentType::PRODUCT;
+        $data['uses_delivery_otp'] = $usesOtp;
         $data['delivery_otp'] = $deliveryOtp;
         $data['otp'] = $otpCode;
 
@@ -125,7 +131,7 @@ class OrderController extends Controller
             'order_number_short' => $order->publicOrderNumberDigits(),
             'order_summary' => $this->orderSummaryForApi($order),
             'fulfillment_type' => $fulfillmentType,
-            'uses_delivery_otp' => $fulfillmentType === OrderFulfillmentType::PRODUCT,
+            'uses_delivery_otp' => $usesOtp,
             'delivery_otp' => $deliveryOtp,
             'otp' => $otpCode,
         ], 200);
@@ -286,6 +292,19 @@ class OrderController extends Controller
             $deliveryOtp = app(\App\Services\Vendor\VendorDeliveryOtpService::class)
                 ->otpPayloadForCustomer($mapping);
             $display = OrderTrackingTimeline::displayStatus($order, $mapping);
+        } elseif ($fulfillmentType === OrderFulfillmentType::ADMIN_PRODUCT) {
+            $fulfillment = $order->adminProductFulfillment
+                ?? $order->adminProductFulfillment()->first();
+            $deliveryOtp = app(\App\Services\Admin\AdminProductDeliveryOtpService::class)
+                ->otpPayloadForCustomer($fulfillment);
+            if ($fulfillment !== null) {
+                $status = $fulfillment->statusEnum();
+                $display = [
+                    'status' => $status->value,
+                    'status_label' => $status->label(),
+                    'status_icon' => $status->icon(),
+                ];
+            }
         }
         $otpCode = is_array($deliveryOtp) ? ($deliveryOtp['otp'] ?? $deliveryOtp['code'] ?? null) : null;
 
@@ -646,6 +665,19 @@ class OrderController extends Controller
             $deliveryOtp = app(\App\Services\Vendor\VendorDeliveryOtpService::class)
                 ->otpPayloadForCustomer($mapping);
             $display = OrderTrackingTimeline::displayStatus($order, $mapping);
+        } elseif ($fulfillmentType === OrderFulfillmentType::ADMIN_PRODUCT) {
+            $fulfillment = $order->adminProductFulfillment
+                ?? $order->adminProductFulfillment()->first();
+            $deliveryOtp = app(\App\Services\Admin\AdminProductDeliveryOtpService::class)
+                ->otpPayloadForCustomer($fulfillment);
+            if ($fulfillment !== null) {
+                $status = $fulfillment->statusEnum();
+                $display = [
+                    'status' => $status->value,
+                    'status_label' => $status->label(),
+                    'status_icon' => $status->icon(),
+                ];
+            }
         }
         $otpCode = is_array($deliveryOtp) ? ($deliveryOtp['otp'] ?? $deliveryOtp['code'] ?? null) : null;
 

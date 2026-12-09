@@ -1186,6 +1186,32 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin/settings')->gro
     Route::post('/export-data', [\App\Http\Controllers\Admin\AdminSettingsApiController::class, 'exportData']);
 });
 
+Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin/catalog')->group(function () {
+    Route::get('/product-pricing', [\App\Http\Controllers\Api\Admin\AdminPlatformProductAreaPricingApiController::class, 'index']);
+    Route::get('/products/{productId}/area-pricing', [\App\Http\Controllers\Api\Admin\AdminPlatformProductAreaPricingApiController::class, 'show'])
+        ->whereNumber('productId');
+    Route::put('/products/{productId}/area-pricing', [\App\Http\Controllers\Api\Admin\AdminPlatformProductAreaPricingApiController::class, 'update'])
+        ->whereNumber('productId');
+    Route::post('/products/{productId}/area-pricing', [\App\Http\Controllers\Api\Admin\AdminPlatformProductAreaPricingApiController::class, 'update'])
+        ->whereNumber('productId');
+});
+
+Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin/product-orders')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Api\Admin\AdminProductOrderApiController::class, 'index']);
+    Route::get('/{id}/track', [\App\Http\Controllers\Api\Admin\AdminProductOrderApiController::class, 'track'])
+        ->where('id', '[0-9]+|order_[0-9]+');
+    Route::post('/{id}/confirm-delivery', [\App\Http\Controllers\Api\Admin\AdminProductOrderApiController::class, 'confirmDelivery'])
+        ->where('id', '[0-9]+|order_[0-9]+');
+    Route::post('/{id}/resend-delivery-otp', [\App\Http\Controllers\Api\Admin\AdminProductOrderApiController::class, 'resendDeliveryOtp'])
+        ->where('id', '[0-9]+|order_[0-9]+');
+    Route::patch('/{id}/status', [\App\Http\Controllers\Api\Admin\AdminProductOrderApiController::class, 'updateStatus'])
+        ->where('id', '[0-9]+|order_[0-9]+');
+    Route::post('/{id}/status', [\App\Http\Controllers\Api\Admin\AdminProductOrderApiController::class, 'updateStatus'])
+        ->where('id', '[0-9]+|order_[0-9]+');
+    Route::get('/{id}', [\App\Http\Controllers\Api\Admin\AdminProductOrderApiController::class, 'show'])
+        ->where('id', '[0-9]+|order_[0-9]+');
+});
+
 require __DIR__.'/admin_vendor_mobile_api.php';
 
 Route::middleware(['auth:sanctum', 'role:admin'])->group(function () use ($legalContentPages) {

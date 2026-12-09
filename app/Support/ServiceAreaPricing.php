@@ -273,7 +273,7 @@ final class ServiceAreaPricing
                 'per_m2_rate' => 0.0,
             ];
         }
-        if ($vendorId > 0 && ProductAreaPricing::isConfigured((int) $product->id)) {
+        if (ProductAreaPricing::isConfigured((int) $product->id)) {
             return ProductAreaPricing::modesForProduct($product);
         }
         if ($vendorId > 0) {
@@ -493,6 +493,10 @@ final class ServiceAreaPricing
         }
         if ($vendorId > 0) {
             return self::vendorShowAreaPricingOnClient($vendorId);
+        }
+
+        if (ProductAreaPricing::isConfigured((int) $product->id)) {
+            return ProductAreaPricing::showOnClient($product);
         }
 
         return true;
@@ -1654,7 +1658,7 @@ final class ServiceAreaPricing
         }
 
         $config = self::resolveConfigForProduct($product);
-        if ((int) ($product->vendor_id ?? 0) > 0 && ProductAreaPricing::isConfigured((int) $product->id)) {
+        if (ProductAreaPricing::isConfigured((int) $product->id)) {
             $productConfig = ProductAreaPricing::configExpanded((int) $product->id);
             $includes = $productConfig['price_includes'];
         } else {

@@ -31,6 +31,10 @@ final class OrderTrackingTimeline
             return self::productTimeline($order);
         }
 
+        if (OrderFulfillmentType::usesAdminProductWorkflow($order)) {
+            return self::adminProductTimeline($order);
+        }
+
         if (OrderFulfillmentType::usesPlatformCheckoutWorkflow($order)) {
             return self::platformCheckoutTimeline($order);
         }
@@ -42,6 +46,10 @@ final class OrderTrackingTimeline
     {
         if (OrderFulfillmentType::usesVendorProductWorkflow($order)) {
             return OrderFulfillmentType::PRODUCT;
+        }
+
+        if (OrderFulfillmentType::usesAdminProductWorkflow($order)) {
+            return OrderFulfillmentType::ADMIN_PRODUCT;
         }
 
         if (OrderFulfillmentType::usesPlatformCheckoutWorkflow($order)) {
@@ -194,6 +202,71 @@ final class OrderTrackingTimeline
             if ($step['key'] === 'pending') {
                 $at = $createdAt;
             }
+
+            $out[] = self::step(
+                $step['key'],
+                $step['label'],
+                $step['description'],
+                $step['icon'],
+                $completed,
+                $step['key'] === $currentKey,
+                $at
+            );
+        }
+
+        return $out;
+    }
+
+    /**
+     * Admin-fulfilled platform catalog product — same stepper as vendor product OTP flow.
+     *
+     * @return list<array{key: string, label: string, description: string, icon: string, completed: bool, current: bool, timestamp: ?string}>
+     */
+    private static function adminProductTimeline(Order $order): array
+    {
+        $order->loadMissing(['adminProductFulfillment', 'items.product']);
+        $fulfillment = $order->adminProductFulfillment
+            ?? \App\Models\AdminProductOrderFulfillment::query()->where('order_id', $order->id)->latest('id')->first();
+
+        $adminStatus = strtolower((string) ($fulfillment?->status ?? VendorOrderStatus::Pending->value));
+        $currentKey = match ($adminStatus) {
+            'pending' => 'pending',
+            'confirmed' => 'confirmed',
+            'processing' => 'processing',
+            'shipped' => 'shipped',
+            'delivered' => 'delivered',
+            default => 'pending',
+        };
+
+        $rank = match ($adminStatus) {
+            'pending' => 0,
+            'confirmed' => 1,
+            'processing' => 2,
+            'shipped' => 3,
+            'delivered' => 4,
+            'cancelled' => -1,
+            default => 0,
+        };
+
+        $createdAt = $order->created_at;
+        $updatedAt = $fulfillment?->updated_at ?? $order->updated_at;
+
+        $steps = [
+            ['key' => 'pending', 'label' => 'Pending', 'description' => 'Order placed successfully', 'icon' => 'clock', 'min' => 0],
+            ['key' => 'confirmed', 'label' => 'Confirmed', 'description' => 'Order confirmed by our team', 'icon' => 'check', 'min' => 1],
+            ['key' => 'processing', 'label' => 'Processing', 'description' => 'We are preparing your order', 'icon' => 'package', 'min' => 2],
+            ['key' => 'shipped', 'label' => 'Shipped', 'description' => 'Out for delivery — give the OTP to the team on arrival', 'icon' => 'truck', 'min' => 3],
+            ['key' => 'delivered', 'label' => 'Delivered', 'description' => 'Delivery confirmed with OTP', 'icon' => 'check-double', 'min' => 4],
+        ];
+
+        $out = [];
+        foreach ($steps as $step) {
+            $completed = $rank >= $step['min'];
+            $at = match ($step['key']) {
+                'pending' => $createdAt,
+                'delivered' => $fulfillment?->delivery_otp_confirmed_at ?? ($completed ? $updatedAt : null),
+                default => $completed ? $updatedAt : null,
+            };
 
             $out[] = self::step(
                 $step['key'],

@@ -9094,7 +9094,7 @@
                                                 "tree-palm-pricing"
                                             ]
                                         },
-                                        "description": "POST `/api/admin/settings/tree-palm-pricing` — matches admin UI screenshot only.\n\n**Body:**\n- `show_tree_options`\n- `price_per_tree`\n- `price_per_palm_tree`\n- `price_includes[...]`\n\nDo **not** send `pricing_type` / fixed / per_m2 here."
+                                        "description": "POST/PUT `/api/admin/settings/tree-palm-pricing` — global tree/palm for admin catalog.\n\n**Body:** `show_on_client_products_services`, `price_per_tree`, `price_per_palm_tree`, `price_includes`.\n\nDo **not** send per-m²/fixed here (use `/api/admin/catalog/products/{product_id}/area-pricing`)."
                                     }
                                 },
                                 {
@@ -9136,6 +9136,131 @@
                                 }
                             ],
                             "description": "All Settings (Mobile) requests. Wrapped so Postman cannot float Legal above these APIs."
+                        },
+                        {
+                            "name": "03. Admin catalog area pricing (screen 2)",
+                            "description": "Per admin-owned product/service — m² + fixed (vendor_id null).\n\n| Step | Method | Path |\n|------|--------|------|\n| List | GET | `/api/admin/catalog/product-pricing?type=all|product|service&search=` |\n| Edit | GET | `/api/admin/catalog/products/{product_id}/area-pricing` |\n| Save | POST/PUT | same |\n\nAuth: Bearer {{token}}.",
+                            "item": [
+                                {
+                                    "name": "01. List admin catalog for pricing",
+                                    "request": {
+                                        "method": "GET",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" }
+                                        ],
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/catalog/product-pricing?type=all&search=",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "catalog", "product-pricing"],
+                                            "query": [
+                                                { "key": "type", "value": "all" },
+                                                { "key": "search", "value": "" }
+                                            ]
+                                        }
+                                    }
+                                },
+                                {
+                                    "name": "02. Get area pricing for one listing",
+                                    "request": {
+                                        "method": "GET",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" }
+                                        ],
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/catalog/products/{{product_id}}/area-pricing",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "catalog", "products", "{{product_id}}", "area-pricing"]
+                                        }
+                                    }
+                                },
+                                {
+                                    "name": "03. Save area pricing for one listing",
+                                    "request": {
+                                        "method": "POST",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" },
+                                            { "key": "Content-Type", "value": "application/json" }
+                                        ],
+                                        "body": {
+                                            "mode": "raw",
+                                            "raw": "{\n  \"show_on_client_products_services\": true,\n  \"enable_fixed_price\": true,\n  \"enable_per_m2\": true,\n  \"require_area_before_checkout\": true,\n  \"fixed_price\": 100,\n  \"per_m2_price\": 20,\n  \"price_includes\": {\n    \"materials\": true,\n    \"installation\": true,\n    \"labor\": true\n  }\n}"
+                                        },
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/catalog/products/{{product_id}}/area-pricing",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "catalog", "products", "{{product_id}}", "area-pricing"]
+                                        }
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "name": "04. Admin product orders (OTP fulfillment)",
+                            "description": "Platform / instant admin catalog orders — list, status, delivery OTP (like vendor products).\n\n| Action | Method | Path |\n|--------|--------|------|\n| List | GET | `/api/admin/product-orders` |\n| Detail | GET | `/api/admin/product-orders/{id}` |\n| Track | GET | `/api/admin/product-orders/{id}/track` |\n| Status | PATCH/POST | `/api/admin/product-orders/{id}/status` |\n| Confirm OTP | POST | `/api/admin/product-orders/{id}/confirm-delivery` body `otp` |\n| Resend OTP | POST | `/api/admin/product-orders/{id}/resend-delivery-otp` |",
+                            "item": [
+                                {
+                                    "name": "01. List admin product orders",
+                                    "request": {
+                                        "method": "GET",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" }
+                                        ],
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/product-orders?status=&search=",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "product-orders"],
+                                            "query": [
+                                                { "key": "status", "value": "" },
+                                                { "key": "search", "value": "" }
+                                            ]
+                                        }
+                                    }
+                                },
+                                {
+                                    "name": "02. Update order status",
+                                    "request": {
+                                        "method": "POST",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" },
+                                            { "key": "Content-Type", "value": "application/json" }
+                                        ],
+                                        "body": {
+                                            "mode": "raw",
+                                            "raw": "{\n  \"status\": \"confirmed\",\n  \"note\": \"Confirmed by admin\"\n}"
+                                        },
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/product-orders/{{order_id}}/status",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "product-orders", "{{order_id}}", "status"]
+                                        }
+                                    }
+                                },
+                                {
+                                    "name": "03. Confirm delivery with OTP",
+                                    "request": {
+                                        "method": "POST",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" },
+                                            { "key": "Content-Type", "value": "application/json" }
+                                        ],
+                                        "body": {
+                                            "mode": "raw",
+                                            "raw": "{\n  \"otp\": \"123456\"\n}"
+                                        },
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/product-orders/{{order_id}}/confirm-delivery",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "product-orders", "{{order_id}}", "confirm-delivery"]
+                                        }
+                                    }
+                                }
+                            ]
                         },
                         {
                             "name": "02. Per-service area pricing (admin — preferred)",
@@ -19601,7 +19726,7 @@
               }
             }
           ],
-                    "description": "**Admin platform catalog only** (`/api/admin/products`).\n\n| Request | Use |\n|---------|-----|\n| Add Platform Simple Product | Checkout-only simple SKU — **no vendor_id** |\n| Add Service Product | Supervisor service SKU |\n| (Tree/palm pricing) | Use **5 → D. Settings (Mobile)** → Tree/Palm Pricing (`/api/admin/settings/tree-palm-pricing`) |\n| Add Product (Multipart) | Generic — prefer dedicated requests above |\n\n**Vendor products:** `12 → N. Admin – Vendor Management` → `POST /api/admin/vendors/{vendor_id}/products` (NOT this folder)."
+                    "description": "**Admin platform catalog only** (`/api/admin/products`).\n\n| Request | Use |\n|---------|-----|\n| Add Platform Simple Product | Checkout-only simple SKU — **no vendor_id** |\n| Add Service Product | Supervisor service SKU |\n| (Tree/palm pricing) | **5 → D.** Screen 1: `/api/admin/settings/tree-palm-pricing` · Screen 2: `/api/admin/catalog/product-pricing` · Orders: `/api/admin/product-orders` |\n| Add Product (Multipart) | Generic — prefer dedicated requests above |\n\n**Vendor products:** `12 → N. Admin – Vendor Management` → `POST /api/admin/vendors/{vendor_id}/products` (NOT this folder)."
         }
       ],
             "description": "Public shop (`/api/shop/products`) + **Admin platform catalog** (`/api/admin/products`).\n\nPlatform simple = checkout only (no vendor_id/OTP). Vendor listings = separate Vendor APIs."

@@ -19,8 +19,11 @@ final class OrderFulfillmentType
     /** Vendor-owned simple product — OTP + vendor timeline. */
     public const PRODUCT = 'product';
 
-    /** Admin platform catalog simple — checkout only (no OTP / vendor / supervisor). */
+    /** Admin platform catalog simple — legacy checkout-only when no admin fulfillment row exists. */
     public const PLATFORM = 'platform';
+
+    /** Admin fulfills platform catalog product orders (OTP + status like vendor product flow). */
+    public const ADMIN_PRODUCT = 'admin_product';
 
     public const SERVICE = 'service';
 
@@ -173,11 +176,23 @@ final class OrderFulfillmentType
         return self::hasVendorProductLines($order) && ! self::hasServiceLines($order);
     }
 
-    /** Admin platform catalog checkout — no vendor_id, no OTP, no supervisor. */
+    /** Platform-only shop order (no vendor / service lines). */
     public static function usesPlatformCheckoutWorkflow(Order $order): bool
     {
         return self::hasPlatformProductLines($order)
             && ! self::hasServiceLines($order)
             && ! self::hasVendorProductLines($order);
+    }
+
+    /** Admin mobile product orders — platform catalog with fulfillment record. */
+    public static function usesAdminProductWorkflow(Order $order): bool
+    {
+        if (! self::usesPlatformCheckoutWorkflow($order)) {
+            return false;
+        }
+
+        return \App\Models\AdminProductOrderFulfillment::query()
+            ->where('order_id', $order->id)
+            ->exists();
     }
 }
