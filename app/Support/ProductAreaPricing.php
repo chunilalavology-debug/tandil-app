@@ -152,27 +152,17 @@ final class ProductAreaPricing
     }
 
     /**
-     * Admin-owned catalog (POST /api/admin/products — no vendor_id).
+     * All admin-owned catalog rows (POST /api/admin/products — vendor_id empty).
+     * Matches admin product inventory, not a narrow service/category sub-query.
      *
      * @return Builder<Product>
-     */
-    /**
-     * Same catalog union as admin web Services + Categories:
-     * - any product linked to an admin service (product_service),
-     * - any product in an admin category,
-     * - standalone admin shop SKUs (no category, no service link).
      */
     public static function platformCatalogProductsQuery(?int $onlyProductId = null, bool $activeOnly = true): Builder
     {
         $query = Product::query()
-            ->whereNull('products.vendor_id')
-            ->where(function (Builder $q) {
-                $q->whereHas('services', fn (Builder $service) => self::applyAdminServiceScope($service))
-                    ->orWhereHas('category', fn (Builder $category) => self::applyAdminCategoryScope($category))
-                    ->orWhere(function (Builder $standalone) {
-                        $standalone->whereNull('products.category_id')
-                            ->whereDoesntHave('services');
-                    });
+            ->where(function (Builder $owner) {
+                $owner->whereNull('products.vendor_id')
+                    ->orWhere('products.vendor_id', 0);
             })
             ->orderBy('products.name');
 
@@ -192,12 +182,10 @@ final class ProductAreaPricing
         $type = strtolower(trim($type));
         if ($type === 'product') {
             $query->where(function (Builder $q) {
-                $q->whereHas('services', fn (Builder $service) => self::applyAdminServiceScope($service))
-                    ->orWhereHas('category', fn (Builder $category) => self::applyAdminCategoryScope($category))
-                    ->orWhere(function (Builder $standalone) {
-                        $standalone->whereNull('products.category_id')
-                            ->whereDoesntHave('services');
-                    });
+                $q->whereHas('services')
+                    ->orWhereNotNull('products.category_id')
+                    ->orWhereNull('type')
+                    ->orWhere('type', '!=', 'service');
             });
         } elseif ($type === 'service') {
             $query->where('type', 'service')->whereDoesntHave('services');

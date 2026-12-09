@@ -158,6 +158,39 @@ class AdminPlatformProductAreaPricingApiTest extends TestCase
         $this->assertContains('Category catalog SKU', $names);
     }
 
+    public function test_catalog_pricing_lists_all_admin_owned_products_without_service_or_category_gate(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'password' => Hash::make('password')]);
+        $admin->assignRole('admin');
+        $token = $admin->createToken('t')->plainTextToken;
+
+        $category = Category::factory()->create();
+        $orphanCategorySku = Product::factory()->create([
+            'category_id' => $category->id,
+            'vendor_id' => null,
+            'type' => 'product',
+            'status' => 'active',
+            'name' => 'Orphan category SKU no pivot',
+        ]);
+
+        $secondAdminSku = Product::factory()->create([
+            'category_id' => $category->id,
+            'vendor_id' => null,
+            'type' => 'simple',
+            'status' => 'active',
+            'name' => 'Second admin SKU same category',
+        ]);
+
+        $response = $this->withToken($token)
+            ->getJson('/api/admin/catalog/product-pricing?type=all&status=all')
+            ->assertOk();
+
+        $names = array_column($response->json('data.items') ?? [], 'name');
+        $this->assertContains('Orphan category SKU no pivot', $names);
+        $this->assertContains('Second admin SKU same category', $names);
+        $this->assertGreaterThanOrEqual(2, $response->json('data.total'));
+    }
+
     public function test_catalog_pricing_status_all_includes_draft_service_linked_product(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'password' => Hash::make('password')]);

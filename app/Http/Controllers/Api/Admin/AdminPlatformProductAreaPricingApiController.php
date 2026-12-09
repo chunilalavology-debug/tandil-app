@@ -63,8 +63,7 @@ class AdminPlatformProductAreaPricingApiController extends Controller
                 'type_filter' => $type === '' ? 'all' : $type,
                 'search' => $search !== '' ? $search : null,
                 'not_paginated' => true,
-                'aligned_with_admin_web' => 'Same union as Services cards (product_service) + Categories (category_id), plus standalone shop SKUs.',
-                'status_hint' => 'Pass status=all to mirror admin product counts including draft/archived.',
+                'scope' => 'All products with vendor_id null/0 (admin catalog). Use status=all to include draft/archived.',
             ],
             'items' => $items,
         ]);
