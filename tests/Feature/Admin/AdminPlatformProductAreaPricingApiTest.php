@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Service;
 use App\Models\User;
 use App\Support\ProductAreaPricing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -111,12 +112,27 @@ class AdminPlatformProductAreaPricingApiTest extends TestCase
             'name' => 'Legacy Null Type SKU',
         ]);
 
-        Product::factory()->create([
+        $platformService = Service::create([
+            'name' => 'Landscaping',
+            'slug' => 'landscaping-'.uniqid(),
+            'is_active' => true,
+        ]);
+
+        $linkedLine = Product::factory()->create([
             'category_id' => $category->id,
             'vendor_id' => null,
             'type' => 'service',
             'status' => 'active',
-            'name' => 'Supervisor Service SKU',
+            'name' => 'Line under landscaping service',
+        ]);
+        $linkedLine->services()->attach($platformService->id);
+
+        $categoryOnly = Product::factory()->create([
+            'category_id' => $category->id,
+            'vendor_id' => null,
+            'type' => 'product',
+            'status' => 'active',
+            'name' => 'Category catalog SKU',
         ]);
 
         $this->withToken($token)
@@ -124,7 +140,12 @@ class AdminPlatformProductAreaPricingApiTest extends TestCase
             ->assertOk()
             ->assertJsonFragment(['product_id' => $physical->id, 'item_type' => 'product'])
             ->assertJsonFragment(['product_id' => $legacy->id, 'item_type' => 'product'])
-            ->assertJsonFragment(['name' => 'Supervisor Service SKU', 'item_type' => 'service']);
+            ->assertJsonFragment([
+                'product_id' => $linkedLine->id,
+                'item_type' => 'product',
+                'linked_services' => [['id' => $platformService->id, 'name' => 'Landscaping']],
+            ])
+            ->assertJsonFragment(['product_id' => $categoryOnly->id, 'item_type' => 'product']);
 
         $productOnly = $this->withToken($token)
             ->getJson('/api/admin/catalog/product-pricing?type=product')
@@ -133,6 +154,7 @@ class AdminPlatformProductAreaPricingApiTest extends TestCase
         $names = array_column($productOnly->json('data.items') ?? [], 'name');
         $this->assertContains('Legacy Physical SKU', $names);
         $this->assertContains('Legacy Null Type SKU', $names);
-        $this->assertNotContains('Supervisor Service SKU', $names);
+        $this->assertContains('Line under landscaping service', $names);
+        $this->assertContains('Category catalog SKU', $names);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Product;
+use App\Models\Service;
 use App\Models\Setting;
 use App\Models\Vendor;
 use Illuminate\Database\Eloquent\Builder;
@@ -155,19 +156,37 @@ final class ProductAreaPricing
      *
      * @return Builder<Product>
      */
-    public static function platformCatalogProductsQuery(): Builder
+    public static function platformCatalogProductsQuery(?int $onlyProductId = null): Builder
     {
-        return Product::query()
-            ->whereNull('vendor_id')
-            ->where('status', 'active')
+        $query = Product::query()
+            ->whereNull('products.vendor_id')
+            ->where('products.status', 'active')
             ->where(function (Builder $q) {
-                $q->where('type', 'service')
-                    ->orWhereIn('type', self::PLATFORM_SHOP_PRODUCT_TYPES)
-                    ->orWhereNull('type')
-                    ->orWhere('type', '')
-                    ->orWhereHas('services');
+                // Products linked to admin platform services (rows in `services` table — not type=service label).
+                $q->whereHas('services', fn (Builder $service) => self::applyPlatformListedServiceScope($service))
+                    // Admin category catalog SKUs (often many per service area; pivot may be missing).
+                    ->orWhereHas('category', fn (Builder $category) => self::applyPlatformListedCategoryScope($category))
+                    // Standalone instant / shop products (no service pivot).
+                    ->orWhere(function (Builder $shop) {
+                        $shop->whereDoesntHave('services')
+                            ->where(function (Builder $types) {
+                                $types->whereIn('type', self::PLATFORM_SHOP_PRODUCT_TYPES)
+                                    ->orWhereNull('type')
+                                    ->orWhere('type', '');
+                            });
+                    })
+                    // Rare supervisor SKU with type=service and no pivot yet.
+                    ->orWhere(function (Builder $legacy) {
+                        $legacy->where('type', 'service')->whereDoesntHave('services');
+                    });
             })
-            ->orderBy('name');
+            ->orderBy('products.name');
+
+        if ($onlyProductId !== null && $onlyProductId > 0) {
+            $query->where('products.id', $onlyProductId);
+        }
+
+        return $query;
     }
 
     public static function applyCatalogPricingTypeFilter(Builder $query, string $type): void
@@ -175,76 +194,106 @@ final class ProductAreaPricing
         $type = strtolower(trim($type));
         if ($type === 'product') {
             $query->where(function (Builder $q) {
-                $q->whereIn('type', self::PLATFORM_SHOP_PRODUCT_TYPES)
-                    ->orWhere(function (Builder $inner) {
-                        $inner->where(function (Builder $blank) {
-                            $blank->whereNull('type')->orWhere('type', '');
-                        })->whereDoesntHave('services');
+                $q->whereHas('services', fn (Builder $service) => self::applyPlatformListedServiceScope($service))
+                    ->orWhereHas('category', fn (Builder $category) => self::applyPlatformListedCategoryScope($category))
+                    ->orWhere(function (Builder $shop) {
+                        $shop->whereDoesntHave('services')
+                            ->where(function (Builder $types) {
+                                $types->whereIn('type', self::PLATFORM_SHOP_PRODUCT_TYPES)
+                                    ->orWhereNull('type')
+                                    ->orWhere('type', '');
+                            });
                     });
             });
         } elseif ($type === 'service') {
-            $query->where(function (Builder $q) {
-                $q->where('type', 'service')
-                    ->orWhereHas('services');
-            });
+            // Service catalog parents live in `services` table — only orphan type=service SKUs here.
+            $query->where('type', 'service')->whereDoesntHave('services');
         }
     }
 
     public static function isEligibleAdminCatalogPricingListing(Product $product): bool
     {
-        if ((int) ($product->vendor_id ?? 0) > 0) {
-            return false;
-        }
-        if (strtolower((string) ($product->status ?? '')) !== 'active') {
-            return false;
-        }
-
-        $type = strtolower(trim((string) ($product->type ?? '')));
-        if ($type === 'service' || in_array($type, self::PLATFORM_SHOP_PRODUCT_TYPES, true)) {
-            return true;
-        }
-        if ($type === '') {
-            return true;
-        }
-
-        $product->loadMissing('services');
-
-        return $product->services->isNotEmpty();
+        return self::platformCatalogProductsQuery((int) $product->id)->exists();
     }
 
     public static function resolvePlatformProduct(int $productId): Product
     {
-        $product = Product::query()
-            ->where('id', $productId)
-            ->whereNull('vendor_id')
-            ->where('status', 'active')
-            ->first();
+        $product = self::platformCatalogProductsQuery($productId)->first();
 
-        if ($product === null || ! self::isEligibleAdminCatalogPricingListing($product)) {
+        if ($product === null) {
             abort(404, 'Admin catalog product or service not found.');
         }
 
         return $product;
     }
 
+    /**
+     * UI row type: pivot-linked lines are products under a service, not the 3 service parents.
+     *
+     * @return array{item_type: string, type_label: string, linked_services: list<array{id: int, name: string}>}
+     */
+    public static function platformListItemClassification(Product $product): array
+    {
+        $product->loadMissing(['services:id,name,vendor_id,converted_to_category_id', 'category:id,name']);
+
+        $linkedServices = $product->services
+            ->filter(fn (Service $service) => (int) ($service->vendor_id ?? 0) === 0
+                && $service->converted_to_category_id === null)
+            ->map(fn (Service $service) => [
+                'id' => (int) $service->id,
+                'name' => (string) $service->name,
+            ])
+            ->values()
+            ->all();
+
+        $dbType = strtolower(trim((string) ($product->type ?? '')));
+        $isOrphanServiceSku = $dbType === 'service' && $linkedServices === [];
+
+        return [
+            'item_type' => $isOrphanServiceSku ? 'service' : 'product',
+            'type_label' => $isOrphanServiceSku ? 'Service' : 'Product',
+            'linked_services' => $linkedServices,
+            'category' => $product->category ? [
+                'id' => (int) $product->category->id,
+                'name' => (string) $product->category->name,
+            ] : null,
+        ];
+    }
+
     public static function platformListItem(Product $product): array
     {
         $adminDetail = '/api/admin/catalog/products/'.$product->id.'/area-pricing';
         $base = self::serviceAreaPricingListItem($product, null, $adminDetail);
-        $type = strtolower((string) ($product->type ?? 'product'));
         $configured = (bool) $base['area_pricing_configured'];
+        $classification = self::platformListItemClassification($product);
 
         return array_merge($base, [
             'product_id' => (int) $product->id,
             'ownership' => 'admin_catalog',
             'vendor_id' => null,
-            'item_type' => $type === 'service' ? 'service' : 'product',
-            'type_label' => $type === 'service' ? 'Service' : 'Product',
+            'item_type' => $classification['item_type'],
+            'type_label' => $classification['type_label'],
+            'linked_services' => $classification['linked_services'],
+            'category' => $classification['category'],
             'pricing_status' => $configured ? 'set' : 'not_set',
             'pricing_status_label' => $configured ? 'Pricing set' : 'Pricing not set',
             'detail_endpoint' => $adminDetail,
             'image_url' => $product->image_url,
         ]);
+    }
+
+    private static function applyPlatformListedServiceScope(Builder $service): void
+    {
+        $service->whereNull('vendor_id')->whereNull('converted_to_category_id');
+    }
+
+    private static function applyPlatformListedCategoryScope(Builder $category): void
+    {
+        $category->whereNull('vendor_id')
+            ->whereNull('converted_to_service_id')
+            ->where(function (Builder $active) {
+                $active->where('is_active', true)->orWhereNull('is_active');
+            });
     }
 
     public static function platformManagePayload(Product $product): array

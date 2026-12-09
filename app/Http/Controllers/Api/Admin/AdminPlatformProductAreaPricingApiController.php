@@ -40,7 +40,9 @@ class AdminPlatformProductAreaPricingApiController extends Controller
             });
         }
 
-        $items = $query->get()
+        $products = $query->with(['services:id,name,vendor_id,converted_to_category_id', 'category:id,name'])->get();
+
+        $items = $products
             ->map(fn (Product $product) => ProductAreaPricing::platformListItem($product))
             ->values()
             ->all();
@@ -60,6 +62,7 @@ class AdminPlatformProductAreaPricingApiController extends Controller
                 'search' => $search !== '' ? $search : null,
                 'not_paginated' => true,
                 'compare_with' => 'GET /api/admin/products lists every vendor + admin row and any status — counts will not match.',
+                'includes' => 'Products linked to platform services (product_service), admin category SKUs, and standalone shop products. item_type=product for service-linked lines even when DB type=service.',
             ],
             'items' => $items,
         ]);

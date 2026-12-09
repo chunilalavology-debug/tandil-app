@@ -9165,7 +9165,7 @@
                                                 { "key": "search", "value": "", "description": "optional name filter" }
                                             ]
                                         },
-                                        "description": "GET {{base_url}}/api/admin/catalog/product-pricing\n\nAdmin-owned listings only (`vendor_id` null). Response: `success`, `data.screen_title`, `data.ownership` = `admin_catalog`, `data.items[]` with `product_id`, `detail_endpoint` → `/api/admin/catalog/products/{id}/area-pricing`."
+                                        "description": "GET {{base_url}}/api/admin/catalog/product-pricing\n\nLists **product rows** for Screen 2 (not the 3 rows in `services` table). Includes: SKUs linked via `product_service`, admin **category** catalog products, standalone shop products. `item_type: product` even when DB `type=service` but linked to a platform service. Each item may include `linked_services[]` and `category`. `data.total` = full count (not paginated)."
                                     },
                                     "event": [
                                         {
