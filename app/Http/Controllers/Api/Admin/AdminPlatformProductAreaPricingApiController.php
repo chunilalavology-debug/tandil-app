@@ -51,6 +51,16 @@ class AdminPlatformProductAreaPricingApiController extends Controller
             'applies_to' => 'admin_owned_catalog',
             'ownership' => 'admin_catalog',
             'tree_palm_endpoint' => '/api/admin/settings/tree-palm-pricing',
+            'total' => count($items),
+            'pagination' => null,
+            'list_criteria' => [
+                'vendor_id' => 'null_only',
+                'status' => 'active',
+                'type_filter' => $type === '' ? 'all' : $type,
+                'search' => $search !== '' ? $search : null,
+                'not_paginated' => true,
+                'compare_with' => 'GET /api/admin/products lists every vendor + admin row and any status — counts will not match.',
+            ],
             'items' => $items,
         ]);
     }
