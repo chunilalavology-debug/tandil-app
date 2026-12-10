@@ -9308,14 +9308,14 @@
                                         ],
                                         "body": {
                                             "mode": "raw",
-                                            "raw": "{\n  \"status\": \"confirmed\",\n  \"note\": \"Confirmed by admin\",\n  \"tracking_number\": \"TRK-001\"\n}"
+                                            "raw": "{\n  \"status\": \"confirmed\"\n}"
                                         },
                                         "url": {
                                             "raw": "{{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/status",
                                             "host": ["{{base_url}}"],
                                             "path": ["api", "admin", "product-orders", "{{admin_product_fulfillment_id}}", "status"]
                                         },
-                                        "description": "POST or PATCH {{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/status — use `shipped` to issue delivery OTP."
+                                        "description": "POST or PATCH {{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/status — body: `{ \"status\": \"confirmed\"|\"processing\"|\"shipped\"|\"cancelled\" }` only. Tracking number is auto-generated when status is `shipped`. Use `shipped` to issue delivery OTP."
                                     }
                                 },
                                 {

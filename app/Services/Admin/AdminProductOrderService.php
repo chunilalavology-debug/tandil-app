@@ -10,6 +10,8 @@ use App\Models\OrderItem;
 use App\Models\User;
 use App\Support\OrderFulfillmentType;
 use App\Support\OrderTrackingTimeline;
+use App\Support\ShopBookingSlotHelper;
+use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -199,6 +201,8 @@ class AdminProductOrderService
             'product' => $this->primaryLine($fulfillment),
             'products' => $this->orderLines($fulfillment),
             'customer' => $this->formatCustomer($order),
+            'shipping_address' => $order?->getShippingAddressForApi(),
+            'delivery' => $this->formatDelivery($order, $fulfillment),
             'order_info' => $this->formatOrderInfo($order, $fulfillment),
             'payment' => [
                 'method' => $order?->payment_method,
@@ -326,14 +330,48 @@ class AdminProductOrderService
             return [];
         }
 
-        $user = $order->user;
+        $addressText = trim($order->payerAddressForDisplay());
         $address = $order->getShippingAddressForApi();
 
         return [
-            'name' => $user?->name ?? $order->guest_full_name,
-            'phone' => $user?->phone ?? $order->guest_phone,
-            'email' => $user?->email ?? $order->guest_email,
-            'address' => is_array($address) ? ($address['formatted'] ?? null) : null,
+            'name' => $order->payerDisplayName(),
+            'phone' => $order->payerPhone(),
+            'email' => $order->payerEmail(),
+            'address' => $address,
+            'address_text' => $addressText !== '' ? $addressText : null,
+            'address_display' => $addressText !== '' ? $addressText : null,
+        ];
+    }
+
+    /**
+     * Scheduled slot + address context for admin fulfillment screens.
+     *
+     * @return array<string, mixed>
+     */
+    private function formatDelivery(?Order $order, AdminProductOrderFulfillment $fulfillment): array
+    {
+        if ($order === null) {
+            return [];
+        }
+
+        $booking = $this->resolveOrderBooking($order);
+        $deliveredAt = $fulfillment->delivery_otp_confirmed_at;
+        $addressText = trim($order->payerAddressForDisplay());
+
+        return [
+            'address' => $order->getShippingAddressForApi(),
+            'address_text' => $addressText !== '' ? $addressText : null,
+            'address_display' => $addressText !== '' ? $addressText : null,
+            'booking_date' => $booking['booking_date'],
+            'booking_date_label' => $this->formatDisplayDate($booking['booking_date']),
+            'booking_slot' => $booking['booking_slot'],
+            'delivery_time' => $booking['booking_slot'],
+            'delivery_time_label' => $booking['booking_slot'],
+            'slot_start_time' => $booking['slot_start_time'],
+            'slot_end_time' => $booking['slot_end_time'],
+            'estimated_arrival' => $this->formatEstimatedArrival($order->estimated_arrival),
+            'delivered_at' => $deliveredAt?->format('c'),
+            'delivered_at_label' => $this->formatDisplayDateTime($deliveredAt),
         ];
     }
 
@@ -342,10 +380,27 @@ class AdminProductOrderService
      */
     private function formatOrderInfo(?Order $order, AdminProductOrderFulfillment $fulfillment): array
     {
+        $booking = $order !== null ? $this->resolveOrderBooking($order) : [
+            'booking_date' => null,
+            'booking_slot' => null,
+            'slot_start_time' => null,
+            'slot_end_time' => null,
+        ];
+
         return [
             'order_date' => $order?->created_at?->format('c'),
             'order_date_label' => $order?->created_at?->format('j M Y \a\t g:i A'),
-            'delivery_date' => $fulfillment->delivery_otp_confirmed_at?->format('c'),
+            'booking_date' => $booking['booking_date'],
+            'booking_slot' => $booking['booking_slot'],
+            'delivery_date' => $booking['booking_date'],
+            'delivery_date_label' => $this->formatDisplayDate($booking['booking_date']),
+            'delivery_time' => $booking['booking_slot'],
+            'delivery_time_label' => $booking['booking_slot'],
+            'slot_start_time' => $booking['slot_start_time'],
+            'slot_end_time' => $booking['slot_end_time'],
+            'delivered_at' => $fulfillment->delivery_otp_confirmed_at?->format('c'),
+            'delivered_at_label' => $this->formatDisplayDateTime($fulfillment->delivery_otp_confirmed_at),
+            'estimated_arrival' => $this->formatEstimatedArrival($order?->estimated_arrival),
             'tracking_number' => $fulfillment->tracking_number,
             'subtotal' => (float) ($order?->subtotal_amount ?? 0),
             'tax' => (float) ($order?->tax_amount ?? 0),
@@ -379,8 +434,104 @@ class AdminProductOrderService
     private function relations(string $mode): array
     {
         return match ($mode) {
-            'list' => ['order.user'],
+            'list' => ['order.user', 'order.shippingAddress'],
             default => ['order.user', 'order.shippingAddress', 'order.items.product', 'statusLogs'],
         };
+    }
+
+    /**
+     * @return array{
+     *     booking_date: ?string,
+     *     booking_slot: ?string,
+     *     slot_start_time: ?string,
+     *     slot_end_time: ?string
+     * }
+     */
+    private function resolveOrderBooking(Order $order): array
+    {
+        $bookingDate = $order->booking_date
+            ? Carbon::parse($order->booking_date)->format('Y-m-d')
+            : null;
+
+        $bookingSlot = ShopBookingSlotHelper::normalizedSlot($order->booking_slot);
+
+        if ($bookingDate === null || $bookingSlot === null) {
+            $order->loadMissing('items');
+            $itemDates = $order->items
+                ->map(fn (OrderItem $item) => $item->booking_date?->toDateString())
+                ->filter()
+                ->values();
+            $itemSlots = $order->items
+                ->map(fn (OrderItem $item) => ShopBookingSlotHelper::normalizedSlot($item->booking_slot))
+                ->filter()
+                ->values();
+
+            if ($bookingDate === null && $itemDates->isNotEmpty()) {
+                $uniqueDates = $itemDates->unique()->values();
+                $bookingDate = $uniqueDates->count() === 1
+                    ? $uniqueDates->first()
+                    : $itemDates->first();
+            }
+
+            if ($bookingSlot === null && $itemSlots->isNotEmpty()) {
+                $uniqueSlots = $itemSlots->unique()->values();
+                $bookingSlot = $uniqueSlots->count() === 1
+                    ? $uniqueSlots->first()
+                    : $itemSlots->first();
+            }
+        }
+
+        $bounds = ShopBookingSlotHelper::resolveDisplayBounds($bookingSlot);
+
+        return [
+            'booking_date' => $bookingDate,
+            'booking_slot' => $bookingSlot,
+            'slot_start_time' => $bounds['start'],
+            'slot_end_time' => $bounds['end'],
+        ];
+    }
+
+    private function formatEstimatedArrival(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $raw = trim((string) $value);
+        if ($raw === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($raw)->format('j M Y');
+        } catch (\Throwable) {
+            return $raw;
+        }
+    }
+
+    private function formatDisplayDate(?string $date): ?string
+    {
+        if ($date === null || $date === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($date)->format('j M Y');
+        } catch (\Throwable) {
+            return $date;
+        }
+    }
+
+    private function formatDisplayDateTime(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value)->format('j M Y \a\t g:i A');
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

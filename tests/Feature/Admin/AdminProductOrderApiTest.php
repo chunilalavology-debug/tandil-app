@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\UserAddress;
 use App\Services\Admin\AdminProductOrderSyncService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -32,6 +33,18 @@ class AdminProductOrderApiTest extends TestCase
         $token = $admin->createToken('t')->plainTextToken;
 
         $client = User::factory()->create(['role' => 'client']);
+        $address = UserAddress::create([
+            'user_id' => $client->id,
+            'type' => 'home',
+            'full_name' => 'Client One',
+            'phone_number' => '+971501234567',
+            'street_address' => 'Villa 12, Al Barsha',
+            'city' => 'Dubai',
+            'state' => 'Dubai',
+            'zip_code' => '00000',
+            'country' => 'UAE',
+            'is_default' => true,
+        ]);
         $category = Category::factory()->create();
         $product = Product::factory()->create([
             'category_id' => $category->id,
@@ -42,11 +55,14 @@ class AdminProductOrderApiTest extends TestCase
 
         $order = Order::factory()->create([
             'user_id' => $client->id,
+            'shipping_address_id' => $address->id,
             'payment_status' => 'paid',
             'order_status' => 'pending',
             'total_amount' => 189.5,
             'instant_order_fee' => 10,
             'package_id' => null,
+            'booking_date' => '2026-12-15',
+            'booking_slot' => '10:00 AM - 12:00 PM',
         ]);
 
         OrderItem::factory()->create([
@@ -55,6 +71,8 @@ class AdminProductOrderApiTest extends TestCase
             'quantity' => 1,
             'price' => 189.5,
             'subtotal' => 189.5,
+            'booking_date' => '2026-12-15',
+            'booking_slot' => '10:00 AM - 12:00 PM',
         ]);
 
         app(AdminProductOrderSyncService::class)->syncFromOrder($order->fresh('items.product'));
@@ -74,7 +92,13 @@ class AdminProductOrderApiTest extends TestCase
             ->getJson('/api/admin/product-orders/'.$fulfillment->id)
             ->assertOk()
             ->assertJsonPath('data.order.id', $fulfillment->id)
-            ->assertJsonPath('data.order.fulfillment_type', 'admin_product');
+            ->assertJsonPath('data.order.fulfillment_type', 'admin_product')
+            ->assertJsonPath('data.order.customer.address.street_address', 'Villa 12, Al Barsha')
+            ->assertJsonPath('data.order.customer.address_display', fn ($v) => is_string($v) && str_contains($v, 'Al Barsha'))
+            ->assertJsonPath('data.order.delivery.booking_date', '2026-12-15')
+            ->assertJsonPath('data.order.delivery.booking_slot', '10:00 AM - 12:00 PM')
+            ->assertJsonPath('data.order.order_info.delivery_date', '2026-12-15')
+            ->assertJsonPath('data.order.order_info.delivery_time', '10:00 AM - 12:00 PM');
 
         $this->withToken($token)
             ->getJson('/api/admin/product-orders/'.$fulfillment->id.'/track')

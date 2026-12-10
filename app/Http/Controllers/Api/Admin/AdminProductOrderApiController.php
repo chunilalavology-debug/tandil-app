@@ -87,8 +87,6 @@ class AdminProductOrderApiController extends Controller
 
         $data = $request->validate([
             'status' => ['required', Rule::in(VendorOrderStatus::values())],
-            'note' => 'nullable|string|max:500',
-            'tracking_number' => 'nullable|string|max:64',
         ]);
 
         $status = VendorOrderStatus::from($data['status']);
@@ -103,9 +101,7 @@ class AdminProductOrderApiController extends Controller
         $fulfillment = $this->orders->updateStatus(
             $fulfillment,
             $status,
-            $request->user(),
-            $data['note'] ?? null,
-            $data['tracking_number'] ?? null
+            $request->user()
         );
 
         return ApiResponse::success('Order status updated.', [
