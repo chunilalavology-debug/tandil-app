@@ -2263,7 +2263,11 @@ final class ServiceAreaPricing
         $isService = self::appliesToProduct($product);
         if ($isService) {
             $type = self::normalizeAreaPricingMode($areaPricingMode) ?? self::implicitAreaPricingMode($product);
-            $includes = self::resolveConfigForProduct($product)['price_includes'];
+            if (ProductAreaPricing::isConfigured((int) $product->id)) {
+                $includes = ProductAreaPricing::configExpanded((int) $product->id)['price_includes'];
+            } else {
+                $includes = self::resolveConfigForProduct($product)['price_includes'];
+            }
             $tree = ServiceTreePricing::resolveForCheckout($product, $treeQuantity, $palmTreeQuantity);
         } else {
             $type = self::TYPE_FIXED;

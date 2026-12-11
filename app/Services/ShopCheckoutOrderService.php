@@ -225,13 +225,20 @@ class ShopCheckoutOrderService
                     $product,
                     (int) ($item['qty'] ?? $item['quantity'] ?? 1)
                 );
+                $areaMode = \App\Support\ServiceAreaPricing::resolveAreaPricingModeForCheckout(
+                    $product,
+                    \App\Support\ServiceAreaPricing::resolveAreaPricingModeFromArray($item)
+                );
                 $subtotal += \App\Support\ServiceAreaPricing::lineTotal(
                     $product,
                     $unit,
                     $qty,
                     $area,
                     $treeQty,
-                    $palmQty
+                    $palmQty,
+                    null,
+                    null,
+                    $areaMode
                 );
             }
         }
@@ -590,6 +597,7 @@ class ShopCheckoutOrderService
                     'qty' => $cart->quantity,
                     'unit_price' => $cart->lineUnitPrice(),
                     'required_area' => $cart->required_area !== null ? (float) $cart->required_area : null,
+                    'area_pricing_mode' => $cart->area_pricing_mode,
                     'tree_quantity' => $cart->tree_quantity !== null ? (int) $cart->tree_quantity : null,
                     'palm_tree_quantity' => $cart->palm_tree_quantity !== null ? (int) $cart->palm_tree_quantity : null,
                     'selected_options' =>
@@ -628,13 +636,20 @@ class ShopCheckoutOrderService
                         $product,
                         (int) ($item['qty'] ?? $item['quantity'] ?? 1)
                     );
+                    $areaMode = \App\Support\ServiceAreaPricing::resolveAreaPricingModeForCheckout(
+                        $product,
+                        \App\Support\ServiceAreaPricing::resolveAreaPricingModeFromArray($item)
+                    );
                     $subtotal += \App\Support\ServiceAreaPricing::lineTotal(
                         $product,
                         $unit,
                         $qty,
                         $area,
                         $treeQty,
-                        $palmQty
+                        $palmQty,
+                        null,
+                        null,
+                        $areaMode
                     );
                 }
             }
