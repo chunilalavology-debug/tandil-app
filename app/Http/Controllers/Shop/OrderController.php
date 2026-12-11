@@ -122,6 +122,7 @@ class OrderController extends Controller
         $data['uses_delivery_otp'] = $usesOtp;
         $data['delivery_otp'] = $deliveryOtp;
         $data['otp'] = $otpCode;
+        $data['items'] = $this->mapOrderItemsForCheckoutApi($order);
 
         return response()->json([
             'success' => true,
@@ -1209,7 +1210,7 @@ class OrderController extends Controller
             $imagePath = $product->image;
         }
 
-        return [
+        return array_merge([
             'id' => $product->id,
             'name' => $product->name,
             'image_url' => $imagePath
@@ -1218,7 +1219,7 @@ class OrderController extends Controller
                 : null,
             'job_duration' => $product->job_duration,
             'estimated_arrival' => $product->estimated_arrival,
-        ];
+        ], \App\Support\ServiceAreaPricing::areaPricingClientVisibilityFields($product));
     }
 
     private function mapOrderForListApi(Order $order): array
@@ -1290,6 +1291,14 @@ class OrderController extends Controller
         foreach ($order->items as $item) {
             /** @var OrderItem $item */
             $productPayload = $this->mapOrderItemProductForApi($item);
+            $visibility = $item->product !== null
+                ? \App\Support\ServiceAreaPricing::areaPricingClientVisibilityFields($item->product)
+                : [
+                    'show_area_pricing_on_client' => false,
+                    'show_tree_palm_on_client' => false,
+                    'show_on_client_products_services' => false,
+                    'show_on_client' => false,
+                ];
             $merged = array_merge([
                 'id' => $item->id,
                 'product_id' => $item->product_id,
@@ -1300,7 +1309,7 @@ class OrderController extends Controller
                 'booking_date' => $item->booking_date?->toDateString(),
                 'booking_slot' => $item->booking_slot,
                 'product' => $productPayload,
-            ], \App\Support\ServiceAreaPricing::orderItemApiFields($item));
+            ], $visibility, \App\Support\ServiceAreaPricing::orderItemApiFields($item));
 
             foreach (\App\Support\ServiceTreePricing::expandCheckoutDisplayLines($merged) as $displayLine) {
                 if (($displayLine['is_addon'] ?? false) === true) {

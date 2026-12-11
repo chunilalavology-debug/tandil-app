@@ -4,6 +4,8 @@ namespace Tests\Feature\Shop;
 
 use App\Enums\VendorStatus;
 use App\Models\Category;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\Vendor;
@@ -204,5 +206,54 @@ class ShopProductDetailPricingApiTest extends TestCase
             ->assertJsonPath('data.price_per_m2', null)
             ->assertJsonPath('data.trees_and_palm_trees.visible', false)
             ->assertJsonPath('data.client_pricing.visibility.show_on_client_products_services', false);
+    }
+
+    public function test_shop_order_detail_includes_show_on_client_on_items(): void
+    {
+        ServiceTreePricing::saveGlobal(true, 10, 20);
+
+        $client = User::factory()->create(['role' => 'client']);
+        $category = Category::factory()->create(['vendor_id' => null]);
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'vendor_id' => null,
+            'type' => 'service',
+            'status' => 'active',
+            'price' => 100,
+        ]);
+
+        ProductAreaPricing::save(
+            $product,
+            true,
+            true,
+            80,
+            15,
+            ServiceAreaPricing::emptyIncludes(),
+            true,
+            false
+        );
+
+        $order = Order::factory()->create([
+            'user_id' => $client->id,
+            'payment_status' => 'paid',
+            'package_id' => null,
+        ]);
+
+        OrderItem::factory()->create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'price' => 100,
+            'subtotal' => 100,
+        ]);
+
+        $token = $client->createToken('t')->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/shop/orders/'.$order->id)
+            ->assertOk()
+            ->assertJsonPath('data.items.0.show_on_client_products_services', true)
+            ->assertJsonPath('data.items.0.product.show_on_client_products_services', true)
+            ->assertJsonPath('data.items.0.show_tree_palm_on_client', true);
     }
 }
