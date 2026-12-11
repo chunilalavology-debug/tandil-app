@@ -254,6 +254,9 @@ class ShopProductDetailPricingApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.items.0.show_on_client_products_services', true)
             ->assertJsonPath('data.items.0.product.show_on_client_products_services', true)
-            ->assertJsonPath('data.items.0.show_tree_palm_on_client', true);
+            ->assertJsonPath('data.items.0.show_tree_palm_on_client', true)
+            ->assertJsonPath('data.items.0.catalog_pricing.price_per_m2', 15)
+            ->assertJsonPath('data.items.0.catalog_pricing.tree_pricing.palm_trees.unit_price', 20)
+            ->assertJsonPath('data.items.0.product.catalog_pricing.enable_per_m2', true);
     }
 }

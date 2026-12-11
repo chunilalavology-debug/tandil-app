@@ -1210,6 +1210,8 @@ class OrderController extends Controller
             $imagePath = $product->image;
         }
 
+        $catalogPricing = \App\Support\ServiceAreaPricing::shopOrderItemCatalogPricing($product);
+
         return array_merge([
             'id' => $product->id,
             'name' => $product->name,
@@ -1219,6 +1221,7 @@ class OrderController extends Controller
                 : null,
             'job_duration' => $product->job_duration,
             'estimated_arrival' => $product->estimated_arrival,
+            'catalog_pricing' => $catalogPricing,
         ], \App\Support\ServiceAreaPricing::areaPricingClientVisibilityFields($product));
     }
 
@@ -1299,6 +1302,10 @@ class OrderController extends Controller
                     'show_on_client_products_services' => false,
                     'show_on_client' => false,
                 ];
+            $catalogPricing = $item->product !== null
+                ? \App\Support\ServiceAreaPricing::shopOrderItemCatalogPricing($item->product)
+                : null;
+
             $merged = array_merge([
                 'id' => $item->id,
                 'product_id' => $item->product_id,
@@ -1309,6 +1316,7 @@ class OrderController extends Controller
                 'booking_date' => $item->booking_date?->toDateString(),
                 'booking_slot' => $item->booking_slot,
                 'product' => $productPayload,
+                'catalog_pricing' => $catalogPricing,
             ], $visibility, \App\Support\ServiceAreaPricing::orderItemApiFields($item));
 
             foreach (\App\Support\ServiceTreePricing::expandCheckoutDisplayLines($merged) as $displayLine) {

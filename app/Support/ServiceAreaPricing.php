@@ -554,7 +554,19 @@ final class ServiceAreaPricing
             'price_per_m2' => $fields['price_per_m2'] ?? null,
             'area_pricing_options' => $fields['area_pricing_options'] ?? null,
             'trees_and_palm_trees' => ServiceTreePricing::shopProductTreeSection($product),
+            'tree_pricing' => $fields['tree_pricing'] ?? null,
+            'show_tree_options' => $fields['show_tree_options'] ?? false,
         ];
+    }
+
+    /**
+     * Current catalog/admin rates for order detail UI (not the checkout snapshot on the order line).
+     *
+     * @return array<string, mixed>
+     */
+    public static function shopOrderItemCatalogPricing(Product $product): array
+    {
+        return self::shopProductDetailPricingBlock($product);
     }
 
     public static function resolveVendorShowOnClientFromInput(array $input, ?int $vendorId = null): bool
