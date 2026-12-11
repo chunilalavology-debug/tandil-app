@@ -270,11 +270,16 @@ final class ServiceTreePricing
     public static function shopProductTreeSection(Product $product): array
     {
         $fields = self::productApiFields($product);
+        $vendorOwned = (int) ($product->vendor_id ?? 0) > 0;
+        $visible = self::treePalmVisibleOnClientForProduct($product)
+            && (bool) ($fields['show_tree_options'] ?? false);
 
         return array_merge([
             'section_title' => 'Trees & palm trees',
-            'section_description' => 'Optional. Add tree and palm counts below. Each line uses its rate from vendor pricing.',
-            'visible' => (bool) ($fields['show_tree_options'] ?? false),
+            'section_description' => $vendorOwned
+                ? 'Optional. Add tree and palm counts below. Each line uses its rate from vendor pricing.'
+                : 'Optional. Add tree and palm counts below. Each line uses admin tree/palm pricing.',
+            'visible' => $visible,
         ], $fields);
     }
 

@@ -132,4 +132,77 @@ class ShopProductDetailPricingApiTest extends TestCase
             ->assertJsonPath('data.client_pricing.trees_and_palm_trees.visible', true)
             ->assertJsonPath('data.client_pricing.area_pricing_options.per_m2.price_per_m2', 70);
     }
+
+    public function test_admin_platform_product_detail_uses_catalog_area_pricing_and_global_tree_palm(): void
+    {
+        ServiceTreePricing::clearSchemaCache();
+        ServiceTreePricing::saveGlobal(true, 40, 55);
+
+        $category = Category::factory()->create(['vendor_id' => null]);
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'vendor_id' => null,
+            'type' => 'product',
+            'name' => 'Admin category interlock',
+            'price' => 120,
+            'status' => 'active',
+        ]);
+
+        ProductAreaPricing::save(
+            $product,
+            true,
+            true,
+            150,
+            25,
+            ServiceAreaPricing::emptyIncludes(),
+            true,
+            false
+        );
+
+        $this->getJson('/api/shop/products/'.$product->id)
+            ->assertOk()
+            ->assertJsonPath('data.show_area_pricing_on_client', true)
+            ->assertJsonPath('data.show_tree_palm_on_client', true)
+            ->assertJsonPath('data.pricing_type', 'multi')
+            ->assertJsonPath('data.price_per_m2', 25)
+            ->assertJsonPath('data.trees_and_palm_trees.tree_pricing.palm_trees.unit_price', 55)
+            ->assertJsonPath('data.trees_and_palm_trees.tree_pricing.trees.unit_price', 40)
+            ->assertJsonPath('data.client_pricing.visibility.show_area_pricing_on_client', true)
+            ->assertJsonPath('data.client_pricing.trees_and_palm_trees.visible', true);
+    }
+
+    public function test_admin_platform_hides_area_pricing_when_per_product_client_toggle_off(): void
+    {
+        ServiceTreePricing::saveGlobal(false, 40, 55);
+
+        $category = Category::factory()->create(['vendor_id' => null]);
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'vendor_id' => null,
+            'type' => 'service',
+            'name' => 'Admin hidden area service',
+            'price' => 200,
+            'status' => 'active',
+        ]);
+
+        ProductAreaPricing::save(
+            $product,
+            true,
+            true,
+            300,
+            70,
+            ServiceAreaPricing::emptyIncludes(),
+            false,
+            false
+        );
+
+        $this->getJson('/api/shop/products/'.$product->id)
+            ->assertOk()
+            ->assertJsonPath('data.show_area_pricing_on_client', false)
+            ->assertJsonPath('data.show_tree_palm_on_client', false)
+            ->assertJsonPath('data.show_area_pricing_mode_selector', false)
+            ->assertJsonPath('data.price_per_m2', null)
+            ->assertJsonPath('data.trees_and_palm_trees.visible', false)
+            ->assertJsonPath('data.client_pricing.visibility.show_on_client_products_services', false);
+    }
 }

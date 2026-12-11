@@ -499,7 +499,7 @@ final class ServiceAreaPricing
             return ProductAreaPricing::showOnClient($product);
         }
 
-        return true;
+        return false;
     }
 
     /**
@@ -1237,6 +1237,10 @@ final class ServiceAreaPricing
     {
         $vendorId = (int) ($product->vendor_id ?? 0);
         if ($vendorId > 0) {
+            return true;
+        }
+
+        if (ProductAreaPricing::isConfigured((int) $product->id)) {
             return true;
         }
 
