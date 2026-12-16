@@ -312,6 +312,8 @@ final class ProductAreaPricing
             'service_name' => $isService ? $name : null,
             'save_endpoint' => '/api/admin/catalog/products/'.$productId.'/area-pricing',
             'save_hint' => 'Per-listing m² / fixed pricing for admin catalog only (not vendor marketplace).',
+            'price_inclusions_catalog_endpoint' => '/api/admin/catalog/price-inclusions',
+            'price_inclusions_catalog_hint' => 'Add, edit, reorder, or remove “Price includes” chips for all admin and vendor area-pricing screens.',
         ]);
     }
 
@@ -435,14 +437,7 @@ final class ProductAreaPricing
         $perM2 = round((float) $config['per_m2_price'], 2);
         $fixed = round((float) $config['fixed_price'], 2);
 
-        $includeOptions = [];
-        foreach (ServiceAreaPricing::INCLUDE_KEYS as $key) {
-            $includeOptions[] = [
-                'key' => $key,
-                'label' => ServiceAreaPricing::INCLUDE_LABELS[$key],
-                'selected' => (bool) ($config['price_includes'][$key] ?? false),
-            ];
-        }
+        $includeOptions = PriceInclusionCatalog::buildOptions($config['price_includes']);
 
         $areaSettingsBlock = [
             'area_pricing_multiselect' => (bool) $config['area_pricing_multiselect'],
@@ -494,6 +489,8 @@ final class ProductAreaPricing
             'product_name' => (string) $product->name,
             'save_hint' => 'Per-service m² pricing applies on the customer app when “Show on client” is on.',
             'save_endpoint' => '/api/vendor/services/'.$product->id.'/area-pricing',
+            'price_inclusions_catalog_endpoint' => '/api/admin/catalog/price-inclusions',
+            'price_inclusions_catalog_readonly' => true,
         ]);
     }
 

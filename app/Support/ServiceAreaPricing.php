@@ -41,7 +41,7 @@ final class ServiceAreaPricing
     public const SETTING_INCLUDES = 'service_pricing_includes';
 
     /** @var list<string> */
-    public const INCLUDE_KEYS = [
+    public const LEGACY_INCLUDE_KEYS = [
         'materials',
         'installation',
         'labor',
@@ -50,13 +50,19 @@ final class ServiceAreaPricing
     ];
 
     /** @var array<string, string> */
-    public const INCLUDE_LABELS = [
+    public const LEGACY_INCLUDE_LABELS = [
         'materials' => 'Materials',
         'installation' => 'Installation',
         'labor' => 'Labor',
         'transportation' => 'Transportation',
         'delivery' => 'Delivery',
     ];
+
+    /** @deprecated Use PriceInclusionCatalog::activeKeys() */
+    public const INCLUDE_KEYS = self::LEGACY_INCLUDE_KEYS;
+
+    /** @deprecated Use PriceInclusionCatalog::activeLabelsMap() */
+    public const INCLUDE_LABELS = self::LEGACY_INCLUDE_LABELS;
 
     /**
      * @return array{pricing_type: string, price: float, price_includes: array<string, bool>}
@@ -1368,38 +1374,7 @@ final class ServiceAreaPricing
             $raw = is_array($decoded) ? $decoded : null;
         }
 
-        if (! is_array($raw)) {
-            return self::emptyIncludes();
-        }
-
-        // Accept ["materials","labor"] style
-        $isList = array_keys($raw) === range(0, count($raw) - 1);
-        if ($isList) {
-            $selected = [];
-            foreach ($raw as $key) {
-                $k = strtolower(trim((string) $key));
-                if (in_array($k, self::INCLUDE_KEYS, true)) {
-                    $selected[$k] = true;
-                }
-            }
-            $out = self::emptyIncludes();
-            foreach ($out as $key => $_) {
-                $out[$key] = (bool) ($selected[$key] ?? false);
-            }
-
-            return $out;
-        }
-
-        $out = self::emptyIncludes();
-        foreach (self::INCLUDE_KEYS as $key) {
-            if (array_key_exists($key, $raw)) {
-                $out[$key] = filter_var($raw[$key], FILTER_VALIDATE_BOOLEAN);
-            } elseif (array_key_exists('includes_'.$key, $raw)) {
-                $out[$key] = filter_var($raw['includes_'.$key], FILTER_VALIDATE_BOOLEAN);
-            }
-        }
-
-        return $out;
+        return PriceInclusionCatalog::normalizeSelection($raw);
     }
 
     /**
@@ -1407,7 +1382,7 @@ final class ServiceAreaPricing
      */
     public static function emptyIncludes(): array
     {
-        return array_fill_keys(self::INCLUDE_KEYS, false);
+        return PriceInclusionCatalog::emptySelection();
     }
 
     /**
@@ -1416,17 +1391,24 @@ final class ServiceAreaPricing
      */
     public static function includeLabels(?array $includes): array
     {
-        if (! is_array($includes)) {
-            return [];
-        }
-        $labels = [];
-        foreach (self::INCLUDE_KEYS as $key) {
-            if (! empty($includes[$key])) {
-                $labels[] = self::INCLUDE_LABELS[$key];
-            }
+        return PriceInclusionCatalog::selectedLabels($includes);
+    }
+
+    /**
+     * Validation rules for price_includes on area-pricing / settings APIs.
+     *
+     * @return array<string, mixed>
+     */
+    public static function priceIncludesValidationRules(): array
+    {
+        $rules = [
+            'price_includes' => 'nullable|array',
+        ];
+        foreach (PriceInclusionCatalog::activeKeys() as $key) {
+            $rules['price_includes.'.$key] = 'nullable|boolean';
         }
 
-        return $labels;
+        return $rules;
     }
 
     public static function formatMoney(float $amount): string
@@ -1836,14 +1818,7 @@ final class ServiceAreaPricing
             ? $fields['price_includes']
             : self::emptyIncludes();
 
-        $includeOptions = [];
-        foreach (self::INCLUDE_KEYS as $key) {
-            $includeOptions[] = [
-                'key' => $key,
-                'label' => self::INCLUDE_LABELS[$key],
-                'selected' => (bool) ($includes[$key] ?? false),
-            ];
-        }
+        $includeOptions = PriceInclusionCatalog::buildOptions($includes);
 
         $vendorId = (int) ($product->vendor_id ?? 0);
         $vendorExpanded = $vendorId > 0 ? self::vendorConfigExpanded($vendorId) : null;

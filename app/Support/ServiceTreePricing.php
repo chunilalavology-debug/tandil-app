@@ -149,14 +149,7 @@ final class ServiceTreePricing
         $palm = $config['price_per_palm_tree'];
         $includes = ServiceAreaPricing::vendorConfig($vendorId)['price_includes'];
 
-        $includeOptions = [];
-        foreach (ServiceAreaPricing::INCLUDE_KEYS as $key) {
-            $includeOptions[] = [
-                'key' => $key,
-                'label' => ServiceAreaPricing::INCLUDE_LABELS[$key],
-                'selected' => (bool) ($includes[$key] ?? false),
-            ];
-        }
+        $includeOptions = PriceInclusionCatalog::buildOptions($includes);
 
         return [
             'vendor_id' => $vendorId,
@@ -224,14 +217,7 @@ final class ServiceTreePricing
         $palm = $config['price_per_palm_tree'];
         $includes = ServiceAreaPricing::globalConfig()['price_includes'];
 
-        $includeOptions = [];
-        foreach (ServiceAreaPricing::INCLUDE_KEYS as $key) {
-            $includeOptions[] = [
-                'key' => $key,
-                'label' => ServiceAreaPricing::INCLUDE_LABELS[$key],
-                'selected' => (bool) ($includes[$key] ?? false),
-            ];
-        }
+        $includeOptions = PriceInclusionCatalog::buildOptions($includes);
 
         return [
             'show_on_client_products_services' => $show,

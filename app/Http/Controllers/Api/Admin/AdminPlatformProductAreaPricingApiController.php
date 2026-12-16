@@ -55,6 +55,7 @@ class AdminPlatformProductAreaPricingApiController extends Controller
             'applies_to' => 'admin_owned_catalog',
             'ownership' => 'admin_catalog',
             'tree_palm_endpoint' => '/api/admin/settings/tree-palm-pricing',
+            'price_inclusions_catalog_endpoint' => '/api/admin/catalog/price-inclusions',
             'total' => count($items),
             'pagination' => null,
             'list_criteria' => [

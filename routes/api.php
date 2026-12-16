@@ -1187,6 +1187,13 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin/settings')->gro
 });
 
 Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin/catalog')->group(function () {
+    Route::get('/price-inclusions', [\App\Http\Controllers\Api\Admin\AdminPriceInclusionCatalogApiController::class, 'index']);
+    Route::post('/price-inclusions', [\App\Http\Controllers\Api\Admin\AdminPriceInclusionCatalogApiController::class, 'store']);
+    Route::post('/price-inclusions/reorder', [\App\Http\Controllers\Api\Admin\AdminPriceInclusionCatalogApiController::class, 'reorder']);
+    Route::put('/price-inclusions/{id}', [\App\Http\Controllers\Api\Admin\AdminPriceInclusionCatalogApiController::class, 'update'])
+        ->whereNumber('id');
+    Route::delete('/price-inclusions/{id}', [\App\Http\Controllers\Api\Admin\AdminPriceInclusionCatalogApiController::class, 'destroy'])
+        ->whereNumber('id');
     Route::get('/product-pricing', [\App\Http\Controllers\Api\Admin\AdminPlatformProductAreaPricingApiController::class, 'index']);
     Route::get('/products/{productId}/area-pricing', [\App\Http\Controllers\Api\Admin\AdminPlatformProductAreaPricingApiController::class, 'show'])
         ->whereNumber('productId');

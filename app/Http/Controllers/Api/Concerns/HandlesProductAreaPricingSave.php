@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Concerns;
 
 use App\Models\Product;
+use App\Support\PriceInclusionCatalog;
 use App\Support\ProductAreaPricing;
 use App\Support\ServiceAreaPricing;
 use Illuminate\Http\Request;
@@ -17,20 +18,14 @@ trait HandlesProductAreaPricingSave
         ProductAreaPricing::hydrateSaveRequest($request, $product);
         $this->normalizeProductAreaPricingIncludes($request);
 
-        return $request->validate([
+        return $request->validate(array_merge([
             'show_on_client_products_services' => 'required|boolean',
             'enable_fixed_price' => 'required|boolean',
             'enable_per_m2' => 'required|boolean',
             'require_area_before_checkout' => 'nullable|boolean',
             'fixed_price' => 'required|numeric|min:0',
             'per_m2_price' => 'required|numeric|min:0',
-            'price_includes' => 'nullable',
-            'price_includes.materials' => 'nullable|boolean',
-            'price_includes.installation' => 'nullable|boolean',
-            'price_includes.labor' => 'nullable|boolean',
-            'price_includes.transportation' => 'nullable|boolean',
-            'price_includes.delivery' => 'nullable|boolean',
-        ], [
+        ], ServiceAreaPricing::priceIncludesValidationRules()), [
             'show_on_client_products_services.required' => 'Set Show on client product detail on or off.',
         ]);
     }
@@ -66,7 +61,7 @@ trait HandlesProductAreaPricingSave
             ? $request->input('price_includes')
             : [];
 
-        foreach (ServiceAreaPricing::INCLUDE_KEYS as $key) {
+        foreach (PriceInclusionCatalog::activeKeys() as $key) {
             foreach (["price_includes[{$key}]", "price_includes_{$key}", "includes_{$key}"] as $flatKey) {
                 if ($request->has($flatKey) && ! array_key_exists($key, $includes)) {
                     $includes[$key] = $request->input($flatKey);
