@@ -1,10 +1,10 @@
 {
   "info": {
-        "name": "Tandil Backend v6.4.5",
-        "description": "Tandil Backend API. Env: base_url, token, vendor_id, product_id, admin_product_fulfillment_id.\n\nHierarchy: main folders (Client Dashboard, Admin Dashboard, …) → subfolders → APIs.\n\n**v6.4.5:** Admin catalog **Screen 2** — `GET /api/admin/catalog/product-pricing`, `GET|POST|PUT /api/admin/catalog/products/{product_id}/area-pricing` (`ownership: admin_catalog`, no vendor URLs). Admin product orders — `GET /api/admin/product-orders`, `GET .../{fulfillment_id}`, `.../track`, `POST .../status`, `.../confirm-delivery`, `.../resend-delivery-otp` (`fulfillment_type: admin_product`). Screen 1 tree/palm: `/api/admin/settings/tree-palm-pricing`. Vendor tree/palm (admin manages vendor): `/api/admin/vendors/{vendor_id}/pricing/tree-palm`.\n\n**v6.4.4:** GET `/api/supervisor/assignments/{id}` — full shop `order`, `order_item`, `product` (name, description, image, duration), `product_name`, `order_number`.\n\n**v6.4.3:** Admin POST send-to-client — **only** JSON keys `status`, `supervisor_notes`, `recommendations` (extra keys rejected).\n\n**v6.4.2:** send-to-client accepts status + supervisor fields.\n\n**v6.4.1:** Admin send-to-client returns `client_report` payload.\n\n**v6.4.0:** Admin PUT technician/supervisor reports — no `status` in body.\n\n**v6.3.9:** Supervisor **PUT** `/api/supervisor/reports/{id}` — `notes`, `recommendations[]`.\n\n**v6.3.8:** Admin report PUT — `notes`, `before_photo`, `after_photo`.\n\n**v6.3.7:** Admin edit technician/supervisor reports — full form-data (notes, checklist, recommendations, products, visit_status, before/after photos, delete_photo_ids). GET `/reports` exposes `technician_edit` / `supervisor_edit` field catalogs.\n\n**v6.3.6:** Admin order Reports tab — PATCH `/status`, PUT `/reports/technician` & `/reports/supervisor`, POST `/reports/send-to-client`; GET `/reports` adds `service_status`, `admin_actions`, `context`.\n\n**v6.3.5:** Admin mobile orders — `GET /api/admin/orders/{id}`, `/track`, `/reports`; `GET .../dashboard/order-statistics/orders` rows include `actions.overview|tracking|reports`. Admin notifications inbox defaults to **self** (omit `scope`); cross-user lists use `?scope=statistics|all_users|delivery` (broadcasts deduped by `meta.broadcast_id` on statistics). Vendor `POST /api/vendor/auth/register` accepts optional push fields (`token` / `expo_push_token`, `platform`, `device_id`) → `device_push_tokens` before approval lifecycle push.\n\n**v6.3.4:** Expo Android — register `ExponentPushToken[...]` with `platform: android`; Laravel sends via exp.host (no server FCM keys). Optional `EXPO_ANDROID_CHANNEL_ID=tandil_default`.\n\n**v6.3.3:** `POST /api/auth/device-token` — only `token` is required; `platform` recommended. Postman examples omit optional `device_id`, `app_version`, `locale`.\n\n**v6.3.2:** Expo push — `ExponentPushToken[...]` on `device_push_tokens` is sent via `https://exp.host/--/api/v2/push/send` (not direct APNs). When a client order becomes **paid**, all **admin** users get DB notification `type: new_paid_order` + push to their tokens. Native iOS hex tokens still use APNs. Env: `EXPO_PUSH_ENABLED`, optional `EXPO_ACCESS_TOKEN`.\n\n**v6.3.1:** Device push tokens — POST/DELETE `/api/auth/device-token` and `/api/user/device-token`. Push tap data: `type`, `order_id`, `visit_id`, `subscription_id` (no `notification_id`).\n\n**v6.3.0:** Vendor/admin **service-pricing multiselect** — `enable_fixed_price`, `enable_per_m2`, `fixed_price`, `per_m2_price` (+ GET `area_pricing_settings`, `price_per_m2`). Legacy single-mode: `pricing_type` + `price`. Shop product detail: `pricing_type` multi + `price_per_m2` / breakdown. Cart: `area_pricing_mode` (`fixed`|`per_m2`) when both enabled.\n\n**v6.2.1:** Admin vendor pricing split `/pricing/service` + `/pricing/tree-palm`.\n\nAfter adding APIs: append in the correct subfolder, then optionally run:\n  php scripts/force_sort_postman_collection.php\n  php scripts/smoke_postman_number_order.php\n\nLAST_SORTED_AT: 2026-10-27T00:00:00Z\nCOLLECTION_ID: 298aa033-ad49-476b-96e3-9deff814dc55",
+        "name": "Tandil Backend v6.4.6",
+        "description": "Tandil Backend API. Env: base_url, token, vendor_id, product_id, admin_product_fulfillment_id, price_inclusion_id.\n\nHierarchy: main folders (Client Dashboard, Admin Dashboard, …) → subfolders → APIs.\n\n**v6.4.6:** **Price includes catalog (admin CRUD)** — `GET|POST /api/admin/catalog/price-inclusions`, `PUT|DELETE .../price-inclusions/{id}`, `POST .../price-inclusions/reorder`. Dynamic chips drive `price_includes_options` on **admin** and **vendor** area-pricing screens (`price_inclusions_catalog_endpoint` on GET area-pricing). Per-product selection: `price_includes.{key}` on area-pricing save. Default 5 chips seeded on migrate.\n\n**v6.4.5:** Admin catalog **Screen 2** — `GET /api/admin/catalog/product-pricing`, `GET|POST|PUT /api/admin/catalog/products/{product_id}/area-pricing` (`ownership: admin_catalog`, no vendor URLs). Admin product orders — `GET /api/admin/product-orders`, `GET .../{fulfillment_id}`, `.../track`, `POST .../status`, `.../confirm-delivery`, `.../resend-delivery-otp` (`fulfillment_type: admin_product`). Screen 1 tree/palm: `/api/admin/settings/tree-palm-pricing`. Vendor tree/palm (admin manages vendor): `/api/admin/vendors/{vendor_id}/pricing/tree-palm`.\n\n**v6.4.4:** GET `/api/supervisor/assignments/{id}` — full shop `order`, `order_item`, `product` (name, description, image, duration), `product_name`, `order_number`.\n\n**v6.4.3:** Admin POST send-to-client — **only** JSON keys `status`, `supervisor_notes`, `recommendations` (extra keys rejected).\n\n**v6.4.2:** send-to-client accepts status + supervisor fields.\n\n**v6.4.1:** Admin send-to-client returns `client_report` payload.\n\n**v6.4.0:** Admin PUT technician/supervisor reports — no `status` in body.\n\n**v6.3.9:** Supervisor **PUT** `/api/supervisor/reports/{id}` — `notes`, `recommendations[]`.\n\n**v6.3.8:** Admin report PUT — `notes`, `before_photo`, `after_photo`.\n\n**v6.3.7:** Admin edit technician/supervisor reports — full form-data (notes, checklist, recommendations, products, visit_status, before/after photos, delete_photo_ids). GET `/reports` exposes `technician_edit` / `supervisor_edit` field catalogs.\n\n**v6.3.6:** Admin order Reports tab — PATCH `/status`, PUT `/reports/technician` & `/reports/supervisor`, POST `/reports/send-to-client`; GET `/reports` adds `service_status`, `admin_actions`, `context`.\n\n**v6.3.5:** Admin mobile orders — `GET /api/admin/orders/{id}`, `/track`, `/reports`; `GET .../dashboard/order-statistics/orders` rows include `actions.overview|tracking|reports`. Admin notifications inbox defaults to **self** (omit `scope`); cross-user lists use `?scope=statistics|all_users|delivery` (broadcasts deduped by `meta.broadcast_id` on statistics). Vendor `POST /api/vendor/auth/register` accepts optional push fields (`token` / `expo_push_token`, `platform`, `device_id`) → `device_push_tokens` before approval lifecycle push.\n\n**v6.3.4:** Expo Android — register `ExponentPushToken[...]` with `platform: android`; Laravel sends via exp.host (no server FCM keys). Optional `EXPO_ANDROID_CHANNEL_ID=tandil_default`.\n\n**v6.3.3:** `POST /api/auth/device-token` — only `token` is required; `platform` recommended. Postman examples omit optional `device_id`, `app_version`, `locale`.\n\n**v6.3.2:** Expo push — `ExponentPushToken[...]` on `device_push_tokens` is sent via `https://exp.host/--/api/v2/push/send` (not direct APNs). When a client order becomes **paid**, all **admin** users get DB notification `type: new_paid_order` + push to their tokens. Native iOS hex tokens still use APNs. Env: `EXPO_PUSH_ENABLED`, optional `EXPO_ACCESS_TOKEN`.\n\n**v6.3.1:** Device push tokens — POST/DELETE `/api/auth/device-token` and `/api/user/device-token`. Push tap data: `type`, `order_id`, `visit_id`, `subscription_id` (no `notification_id`).\n\n**v6.3.0:** Vendor/admin **service-pricing multiselect** — `enable_fixed_price`, `enable_per_m2`, `fixed_price`, `per_m2_price` (+ GET `area_pricing_settings`, `price_per_m2`). Legacy single-mode: `pricing_type` + `price`. Shop product detail: `pricing_type` multi + `price_per_m2` / breakdown. Cart: `area_pricing_mode` (`fixed`|`per_m2`) when both enabled.\n\n**v6.2.1:** Admin vendor pricing split `/pricing/service` + `/pricing/tree-palm`.\n\nAfter adding APIs: append in the correct subfolder, then optionally run:\n  php scripts/force_sort_postman_collection.php\n  php scripts/smoke_postman_number_order.php\n\nLAST_SORTED_AT: 2026-10-27T00:00:00Z\nCOLLECTION_ID: 298aa033-ad49-476b-96e3-9deff814dc55",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
         "_exporter_id": "tandil-safe-298aa033",
-        "version": "6.4.5",
+        "version": "6.4.6",
         "_postman_id": "298aa033-ad49-476b-96e3-9deff814dc55"
   },
   "item": [
@@ -9017,7 +9017,7 @@
                                                 "tree-palm-pricing"
                                             ]
                                         },
-                                        "description": "GET {{base_url}}/api/admin/settings/tree-palm-pricing — Product Settings screen 1.\n\n**Response `data`:** `show_on_client_products_services` (canonical), `show_tree_options` (same value, alias), `price_per_tree`, `price_per_palm_tree`, `price_includes`, `price_includes_options`, `toggle_label`, `note`."
+                                        "description": "GET {{base_url}}/api/admin/settings/tree-palm-pricing — Product Settings screen 1.\n\n**Response `data`:** `show_on_client_products_services` (canonical), `show_tree_options` (alias), `price_per_tree`, `price_per_palm_tree`, `price_includes`, `price_includes_options` (from **03a** catalog), `toggle_label`, `note`. Chip CRUD: `/api/admin/catalog/price-inclusions`."
                                     }
                                 },
                                 {
@@ -9146,7 +9146,7 @@
                         },
                         {
                             "name": "03. Screen 2 — Admin catalog m²/fixed (admin products only)",
-                            "description": "**Admin platform catalog only** — POST /api/admin/products (no vendor). Not vendor marketplace.\n\n| Step | Method | Path |\n|------|--------|------|\n| List | GET | `/api/admin/catalog/product-pricing?type=all|product|service&search=` |\n| Edit | GET | `/api/admin/catalog/products/{product_id}/area-pricing` |\n| Save | POST/PUT | same |\n\nAuth: Bearer {{token}}. Responses use `ownership: admin_catalog`, `vendor_id: null`.",
+                            "description": "**Admin platform catalog only** — POST /api/admin/products (no vendor). Not vendor marketplace.\n\n| Step | Method | Path |\n|------|--------|------|\n| List | GET | `/api/admin/catalog/product-pricing?type=all|product|service&search=` |\n| Edit | GET | `/api/admin/catalog/products/{product_id}/area-pricing` |\n| Save | POST/PUT | same |\n| **Price includes chips (global)** | GET/POST/PUT/DELETE | `/api/admin/catalog/price-inclusions` (folder **03a** below) |\n\nAuth: Bearer {{token}}. Responses use `ownership: admin_catalog`, `vendor_id: null`. `price_includes_options` keys come from the **price-inclusions catalog** (not hardcoded).",
                             "item": [
                                 {
                                     "name": "01. List admin catalog for pricing",
@@ -9166,7 +9166,7 @@
                                                 { "key": "search", "value": "", "description": "optional name filter" }
                                             ]
                                         },
-                                        "description": "GET {{base_url}}/api/admin/catalog/product-pricing\n\nLists **product rows** for Screen 2 (not the 3 rows in `services` table). Includes: SKUs linked via `product_service`, admin **category** catalog products, standalone shop products. `item_type: product` even when DB `type=service` but linked to a platform service. Each item may include `linked_services[]` and `category`. `data.total` = full count (not paginated)."
+                                        "description": "GET {{base_url}}/api/admin/catalog/product-pricing\n\nLists **product rows** for Screen 2. `data.price_inclusions_catalog_endpoint` → manage Price includes chips. Each item may include `linked_services[]` and `category`. `data.total` = full count (not paginated)."
                                     },
                                     "event": [
                                         {
@@ -9198,7 +9198,7 @@
                                             "host": ["{{base_url}}"],
                                             "path": ["api", "admin", "catalog", "products", "{{product_id}}", "area-pricing"]
                                         },
-                                        "description": "GET {{base_url}}/api/admin/catalog/products/{{product_id}}/area-pricing\n\nResponse `data`: `ownership`, `vendor_id` null, `save_endpoint` (admin catalog only), m²/fixed toggles, `price_includes`."
+                                        "description": "GET {{base_url}}/api/admin/catalog/products/{{product_id}}/area-pricing\n\nResponse `data`: `ownership`, `vendor_id` null, `save_endpoint`, `price_inclusions_catalog_endpoint` (`/api/admin/catalog/price-inclusions`), m²/fixed toggles, `price_includes`, `price_includes_options` (from dynamic catalog: `key`, `label`, `selected`)."
                                     }
                                 },
                                 {
@@ -9219,7 +9219,122 @@
                                             "host": ["{{base_url}}"],
                                             "path": ["api", "admin", "catalog", "products", "{{product_id}}", "area-pricing"]
                                         },
-                                        "description": "POST or PUT {{base_url}}/api/admin/catalog/products/{{product_id}}/area-pricing\n\nSame JSON body as GET form. Not for vendor marketplace SKUs."
+                                        "description": "POST or PUT {{base_url}}/api/admin/catalog/products/{{product_id}}/area-pricing\n\nSame JSON body as GET form. `price_includes` uses **catalog keys** (e.g. `materials`, `warranty`). Manage chip definitions in folder **03a**. Not for vendor marketplace SKUs."
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "name": "03a. Price includes catalog (admin CRUD)",
+                            "description": "Global **Price includes** chips for area-pricing UI (admin catalog + vendor products). Admin only — vendors read the same catalog via `price_includes_options` on their area-pricing GET.\n\n| Action | Method | Path |\n|--------|--------|------|\n| List | GET | `/api/admin/catalog/price-inclusions` |\n| Create | POST | same |\n| Update | PUT | `/api/admin/catalog/price-inclusions/{id}` |\n| Delete | DELETE | same (≥1 active chip must remain) |\n| Reorder | POST | `/api/admin/catalog/price-inclusions/reorder` body `{ \"order\": [id,...] }` |\n\nEnv: `{{price_inclusion_id}}` set by Create test script.",
+                            "item": [
+                                {
+                                    "name": "01. List price inclusion options",
+                                    "request": {
+                                        "method": "GET",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" }
+                                        ],
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/catalog/price-inclusions",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "catalog", "price-inclusions"]
+                                        },
+                                        "description": "GET {{base_url}}/api/admin/catalog/price-inclusions\n\n**Response `data`:** `items[]` with `id`, `key`, `label`, `sort_order`, `is_active`, `usage` hints for area-pricing endpoints."
+                                    }
+                                },
+                                {
+                                    "name": "02. Create price inclusion option",
+                                    "request": {
+                                        "method": "POST",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" },
+                                            { "key": "Content-Type", "value": "application/json" }
+                                        ],
+                                        "body": {
+                                            "mode": "raw",
+                                            "raw": "{\n  \"label\": \"Warranty\",\n  \"key\": \"warranty\",\n  \"sort_order\": 10,\n  \"is_active\": true\n}"
+                                        },
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/catalog/price-inclusions",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "catalog", "price-inclusions"]
+                                        },
+                                        "description": "POST {{base_url}}/api/admin/catalog/price-inclusions\n\n**Body:** `label` (required), optional `key` (lowercase slug; auto-generated if omitted), `sort_order`, `is_active`.\n\n**201:** created row; use `key` in `price_includes` on area-pricing save."
+                                    },
+                                    "event": [
+                                        {
+                                            "listen": "test",
+                                            "script": {
+                                                "type": "text/javascript",
+                                                "exec": [
+                                                    "if (pm.response.code === 201) {",
+                                                    "    var d = pm.response.json().data || {};",
+                                                    "    if (d.id) pm.collectionVariables.set('price_inclusion_id', String(d.id));",
+                                                    "}"
+                                                ]
+                                            }
+                                        }
+                                    ]
+                                },
+                                {
+                                    "name": "03. Update price inclusion option",
+                                    "request": {
+                                        "method": "PUT",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" },
+                                            { "key": "Content-Type", "value": "application/json" }
+                                        ],
+                                        "body": {
+                                            "mode": "raw",
+                                            "raw": "{\n  \"label\": \"Extended warranty\",\n  \"is_active\": true\n}"
+                                        },
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/catalog/price-inclusions/{{price_inclusion_id}}",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "catalog", "price-inclusions", "{{price_inclusion_id}}"]
+                                        },
+                                        "description": "PUT {{base_url}}/api/admin/catalog/price-inclusions/{{price_inclusion_id}}\n\nUpdate `label`, `sort_order`, and/or `is_active`. `key` is immutable after create."
+                                    }
+                                },
+                                {
+                                    "name": "04. Reorder price inclusion options",
+                                    "request": {
+                                        "method": "POST",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" },
+                                            { "key": "Content-Type", "value": "application/json" }
+                                        ],
+                                        "body": {
+                                            "mode": "raw",
+                                            "raw": "{\n  \"order\": [5, 4, 3, 2, 1]\n}"
+                                        },
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/catalog/price-inclusions/reorder",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "catalog", "price-inclusions", "reorder"]
+                                        },
+                                        "description": "POST {{base_url}}/api/admin/catalog/price-inclusions/reorder\n\n**Body:** `order` = array of option **ids** in display order. Returns same shape as GET list."
+                                    }
+                                },
+                                {
+                                    "name": "05. Delete price inclusion option",
+                                    "request": {
+                                        "method": "DELETE",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/json" }
+                                        ],
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/catalog/price-inclusions/{{price_inclusion_id}}",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "catalog", "price-inclusions", "{{price_inclusion_id}}"]
+                                        },
+                                        "description": "DELETE {{base_url}}/api/admin/catalog/price-inclusions/{{price_inclusion_id}}\n\nRemoves chip from catalog UI. At least one **active** option must remain. Existing per-product stored keys are ignored if no longer in catalog."
                                     }
                                 }
                             ]
@@ -27783,7 +27898,7 @@
         },
         {
                     "name": "08c. Per-service area pricing (vendor mobile — preferred)",
-                    "description": "Vendor **service list → one product → area pricing**. Auth: `{{vendor_token}}`.\n\n| Step | Method | Path |\n|------|--------|------|\n| List services (type=service only) | GET | `/api/vendor/services/area-pricing` |\n| Edit one service | GET | `/api/vendor/services/{service_id}/area-pricing` |\n| Save | POST/PUT | `/api/vendor/services/{service_id}/area-pricing` |\n\n**Legacy alias (old Postman/mobile):** same handlers under `/api/vendor/products/area-pricing` and `/api/vendor/products/{service_id}/area-pricing`.\n\nShop: `GET /api/shop/products/{product_id}` reflects per-service rates when 08c saved.",
+                    "description": "Vendor **service list → one product → area pricing**. Auth: `{{vendor_token}}`.\n\n| Step | Method | Path |\n|------|--------|------|\n| List services (type=service only) | GET | `/api/vendor/services/area-pricing` |\n| Edit one service | GET | `/api/vendor/services/{service_id}/area-pricing` |\n| Save | POST/PUT | `/api/vendor/services/{service_id}/area-pricing` |\n\n`price_includes_options` uses admin-managed catalog (`price_inclusions_catalog_endpoint`, read-only for vendor). Save `price_includes.{key}` for catalog keys.\n\n**Legacy alias:** `/api/vendor/products/area-pricing` and `/api/vendor/products/{service_id}/area-pricing`.\n\nShop: `GET /api/shop/products/{product_id}` reflects per-service rates when 08c saved.",
                     "item": [
                         {
                             "name": "01. List service products (area pricing cards)",
@@ -31574,6 +31689,12 @@
             "value": "",
             "type": "string",
             "description": "Set by N3 Add option or Screen list first item. Used by edit/toggle/delete on /api/admin/contractor-signup-options/{id}."
-    }
-  ]
+        },
+        {
+            "key": "price_inclusion_id",
+            "value": "1",
+            "type": "string",
+            "description": "Set by Admin folder 03a → Create price inclusion option (201 response id)."
+        }
+    ]
 }
