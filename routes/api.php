@@ -1207,6 +1207,10 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin/product-orders'
     Route::get('/', [\App\Http\Controllers\Api\Admin\AdminProductOrderApiController::class, 'index']);
     Route::get('/{id}/track', [\App\Http\Controllers\Api\Admin\AdminProductOrderApiController::class, 'track'])
         ->where('id', '[0-9]+|order_[0-9]+');
+    Route::get('/{id}/invoice', [\App\Http\Controllers\Api\Admin\AdminProductOrderApiController::class, 'invoice'])
+        ->where('id', '[0-9]+|order_[0-9]+');
+    Route::get('/{id}/download', [\App\Http\Controllers\Api\Admin\AdminProductOrderApiController::class, 'download'])
+        ->where('id', '[0-9]+|order_[0-9]+');
     Route::post('/{id}/confirm-delivery', [\App\Http\Controllers\Api\Admin\AdminProductOrderApiController::class, 'confirmDelivery'])
         ->where('id', '[0-9]+|order_[0-9]+');
     Route::post('/{id}/resend-delivery-otp', [\App\Http\Controllers\Api\Admin\AdminProductOrderApiController::class, 'resendDeliveryOtp'])

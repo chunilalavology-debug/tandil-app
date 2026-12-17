@@ -107,6 +107,12 @@
                     <td class="meta-label">Shipping</td>
                     <td class="amount">{{ $order['currency'] }} {{ number_format($order['shipping_amount'], 2) }}</td>
                 </tr>
+                @if (!empty($order['instant_order_fee']) && (float) $order['instant_order_fee'] > 0)
+                <tr>
+                    <td class="meta-label">Instant order fee</td>
+                    <td class="amount">{{ $order['currency'] }} {{ number_format((float) $order['instant_order_fee'], 2) }}</td>
+                </tr>
+                @endif
                 <tr>
                     <td class="meta-label">Total</td>
                     <td class="amount">{{ $order['currency'] }} {{ number_format($order['total_amount'], 2) }}</td>

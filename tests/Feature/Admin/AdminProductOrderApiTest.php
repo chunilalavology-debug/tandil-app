@@ -93,6 +93,8 @@ class AdminProductOrderApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.order.id', $fulfillment->id)
             ->assertJsonPath('data.order.fulfillment_type', 'admin_product')
+            ->assertJsonPath('data.order.actions.can_print_invoice', true)
+            ->assertJsonPath('data.order.actions.invoice_endpoint', '/api/admin/product-orders/'.$fulfillment->id.'/invoice')
             ->assertJsonPath('data.order.customer.address.street_address', 'Villa 12, Al Barsha')
             ->assertJsonPath('data.order.customer.address_display', fn ($v) => is_string($v) && str_contains($v, 'Al Barsha'))
             ->assertJsonPath('data.order.delivery.booking_date', '2026-12-15')
@@ -105,6 +107,12 @@ class AdminProductOrderApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.fulfillment_type', 'admin_product')
             ->assertJsonStructure(['data' => ['timeline', 'tracking_layout']]);
+
+        $invoice = $this->withToken($token)
+            ->get('/api/admin/product-orders/'.$fulfillment->id.'/invoice?disposition=inline');
+        $invoice->assertOk();
+        $invoice->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $invoice->getContent());
 
         $this->withToken($token)
             ->postJson('/api/admin/product-orders/'.$fulfillment->id.'/status', [

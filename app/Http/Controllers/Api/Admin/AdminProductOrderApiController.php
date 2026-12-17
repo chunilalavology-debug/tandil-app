@@ -9,6 +9,7 @@ use App\Models\AdminProductOrderFulfillment;
 use App\Services\Admin\AdminProductOrderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -76,6 +77,46 @@ class AdminProductOrderApiController extends Controller
         }
 
         return ApiResponse::success('Order tracking retrieved.', $this->orders->formatTrack($fulfillment));
+    }
+
+    /**
+     * GET /api/admin/product-orders/{id}/invoice — Tax Invoice PDF (same layout as vendor invoices).
+     */
+    public function invoice(Request $request, string|int $id): Response|JsonResponse
+    {
+        $fulfillment = $this->orders->find($id, 'pdf');
+        if ($fulfillment === null) {
+            return ApiResponse::error('Order not found.', 404);
+        }
+
+        $disposition = strtolower((string) $request->query('disposition', 'inline'));
+        $filename = $this->orders->invoiceFilename($fulfillment);
+        $contentDisposition = $disposition === 'attachment'
+            ? 'attachment; filename="'.$filename.'"'
+            : 'inline; filename="'.$filename.'"';
+
+        return response($this->orders->buildOrderPdfBinary($fulfillment, 'invoice'), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => $contentDisposition,
+        ]);
+    }
+
+    /**
+     * GET /api/admin/product-orders/{id}/download — Order Summary PDF.
+     */
+    public function download(Request $request, string|int $id): Response|JsonResponse
+    {
+        $fulfillment = $this->orders->find($id, 'pdf');
+        if ($fulfillment === null) {
+            return ApiResponse::error('Order not found.', 404);
+        }
+
+        $filename = $this->orders->downloadFilename($fulfillment);
+
+        return response($this->orders->buildOrderPdfBinary($fulfillment, 'order'), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+        ]);
     }
 
     public function updateStatus(Request $request, string|int $id): JsonResponse

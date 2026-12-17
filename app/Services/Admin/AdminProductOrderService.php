@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\OrderFulfillmentType;
 use App\Support\OrderTrackingTimeline;
 use App\Support\ShopBookingSlotHelper;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -233,6 +234,80 @@ class AdminProductOrderService
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    public function formatPdfOrder(AdminProductOrderFulfillment $fulfillment): array
+    {
+        $order = $fulfillment->order;
+        $status = $fulfillment->statusEnum();
+        $info = $this->formatOrderInfo($order, $fulfillment);
+        $delivery = $this->formatDelivery($order, $fulfillment);
+        $customer = $this->formatCustomer($order);
+        $currency = 'AED';
+
+        $products = array_map(function (array $line) use ($currency) {
+            return [
+                'name' => $line['name'],
+                'qty' => (int) $line['quantity'],
+                'unit_price' => (float) $line['unit_price'],
+                'price' => (float) $line['line_total'],
+                'currency' => $currency,
+            ];
+        }, $this->orderLines($fulfillment));
+
+        return [
+            'order_number' => $this->orderNumber($fulfillment),
+            'status_label' => $status->label(),
+            'order_date' => $info['order_date_label'] ?? '—',
+            'delivery_date_label' => $delivery['delivery_date_label'] ?? $info['delivery_date_label'] ?? '—',
+            'payment_method' => $order?->paymentMethodLabel() ?? '—',
+            'payment_status' => $this->paymentStatusLabel($order?->payment_status),
+            'tracking_number' => $fulfillment->tracking_number,
+            'currency' => $currency,
+            'subtotal' => (float) ($info['subtotal'] ?? 0),
+            'tax_amount' => (float) ($info['tax'] ?? 0),
+            'shipping_amount' => (float) ($info['shipping'] ?? 0),
+            'instant_order_fee' => (float) ($info['instant_order_fee'] ?? 0),
+            'total_amount' => (float) ($info['total'] ?? 0),
+            'customer' => array_merge($customer, [
+                'address_text' => $customer['address_text'] ?? $customer['address_display'] ?? '—',
+            ]),
+            'products' => $products,
+            'order_notes' => $order?->special_instructions,
+        ];
+    }
+
+    public function buildOrderPdfBinary(AdminProductOrderFulfillment $fulfillment, string $type = 'invoice'): string
+    {
+        $fulfillment->loadMissing(['order.user', 'order.shippingAddress', 'order.items.product']);
+
+        $orderPayload = $this->formatPdfOrder($fulfillment);
+        $businessName = (string) config('app.name', 'Tandil');
+
+        return Pdf::loadView('shared.vendor-order-invoice-pdf', [
+            'documentType' => $type,
+            'documentTitle' => $type === 'invoice' ? 'Tax Invoice' : 'Order Summary',
+            'businessName' => $businessName,
+            'generatedAt' => now()->format('d M Y, H:i'),
+            'order' => $orderPayload,
+        ])
+            ->setPaper('a4', 'portrait')
+            ->setOption('isRemoteEnabled', false)
+            ->setOption('isHtml5ParserEnabled', true)
+            ->output();
+    }
+
+    public function invoiceFilename(AdminProductOrderFulfillment $fulfillment): string
+    {
+        return strtolower($this->orderNumber($fulfillment)).'_invoice.pdf';
+    }
+
+    public function downloadFilename(AdminProductOrderFulfillment $fulfillment): string
+    {
+        return strtolower($this->orderNumber($fulfillment)).'_order.pdf';
+    }
+
+    /**
      * @return list<VendorOrderStatus>
      */
     public function allowedNextStatuses(VendorOrderStatus $current): array
@@ -418,14 +493,31 @@ class AdminProductOrderService
     {
         $next = $this->allowedNextStatuses($status);
 
+        $fid = $fulfillment->id;
+
         return [
             'can_confirm' => $status === VendorOrderStatus::Pending,
             'can_update_status' => $next !== [],
             'can_confirm_delivery' => $status === VendorOrderStatus::Shipped,
             'can_resend_delivery_otp' => $status === VendorOrderStatus::Shipped,
-            'confirm_delivery_endpoint' => '/api/admin/product-orders/'.$fulfillment->id.'/confirm-delivery',
-            'resend_delivery_otp_endpoint' => '/api/admin/product-orders/'.$fulfillment->id.'/resend-delivery-otp',
+            'can_print_invoice' => true,
+            'can_download_order' => true,
+            'confirm_delivery_endpoint' => '/api/admin/product-orders/'.$fid.'/confirm-delivery',
+            'resend_delivery_otp_endpoint' => '/api/admin/product-orders/'.$fid.'/resend-delivery-otp',
+            'invoice_endpoint' => '/api/admin/product-orders/'.$fid.'/invoice',
+            'download_endpoint' => '/api/admin/product-orders/'.$fid.'/download',
         ];
+    }
+
+    private function paymentStatusLabel(?string $status): string
+    {
+        return match (strtolower(trim((string) $status))) {
+            'paid' => 'Paid',
+            'pending' => 'Pending',
+            'failed' => 'Failed',
+            'refunded' => 'Refunded',
+            default => $status !== null && $status !== '' ? ucfirst($status) : '—',
+        };
     }
 
     /**
@@ -435,6 +527,7 @@ class AdminProductOrderService
     {
         return match ($mode) {
             'list' => ['order.user', 'order.shippingAddress'],
+            'pdf', 'detail', 'track' => ['order.user', 'order.shippingAddress', 'order.items.product', 'statusLogs'],
             default => ['order.user', 'order.shippingAddress', 'order.items.product', 'statusLogs'],
         };
     }

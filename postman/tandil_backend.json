@@ -9341,7 +9341,7 @@
                         },
                         {
                             "name": "04. Admin product orders (OTP fulfillment)",
-                            "description": "Paid **admin catalog-only** shop orders (`fulfillment_type: admin_product`). Path `{id}` = **`admin_product_fulfillment_id`** (not shop `order_id`).\n\nBase: `{{base_url}}/api/admin/product-orders`",
+                            "description": "Paid **admin catalog-only** shop orders (`fulfillment_type: admin_product`). Path `{id}` = **`admin_product_fulfillment_id`** (not shop `order_id`).\n\nBase: `{{base_url}}/api/admin/product-orders`\n\n**PDF (same design as vendor invoices):** `GET .../{id}/invoice` (Tax Invoice), `GET .../{id}/download` (Order Summary). Detail `actions.invoice_endpoint` / `download_endpoint`.",
                             "item": [
                                 {
                                     "name": "01. List admin product orders",
@@ -9410,6 +9410,41 @@
                                             "path": ["api", "admin", "product-orders", "{{admin_product_fulfillment_id}}", "track"]
                                         },
                                         "description": "GET {{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/track — timeline + delivery_otp summary."
+                                    }
+                                },
+                                {
+                                    "name": "03a. Print invoice (PDF)",
+                                    "request": {
+                                        "method": "GET",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/pdf" }
+                                        ],
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/invoice?disposition=inline",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "product-orders", "{{admin_product_fulfillment_id}}", "invoice"],
+                                            "query": [
+                                                { "key": "disposition", "value": "inline", "description": "inline (preview) or attachment (download)" }
+                                            ]
+                                        },
+                                        "description": "GET {{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/invoice\n\nReturns **application/pdf** — shared `vendor-order-invoice-pdf` layout (Tandil branding, forest green header). `disposition=attachment` to download."
+                                    }
+                                },
+                                {
+                                    "name": "03b. Download order summary (PDF)",
+                                    "request": {
+                                        "method": "GET",
+                                        "header": [
+                                            { "key": "Authorization", "value": "Bearer {{token}}" },
+                                            { "key": "Accept", "value": "application/pdf" }
+                                        ],
+                                        "url": {
+                                            "raw": "{{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/download",
+                                            "host": ["{{base_url}}"],
+                                            "path": ["api", "admin", "product-orders", "{{admin_product_fulfillment_id}}", "download"]
+                                        },
+                                        "description": "GET {{base_url}}/api/admin/product-orders/{{admin_product_fulfillment_id}}/download — Order Summary PDF (attachment)."
                                     }
                                 },
                                 {
