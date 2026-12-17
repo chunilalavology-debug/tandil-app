@@ -112,7 +112,21 @@ class AdminProductOrderApiTest extends TestCase
             ->get('/api/admin/product-orders/'.$fulfillment->id.'/invoice?disposition=inline');
         $invoice->assertOk();
         $invoice->assertHeader('content-type', 'application/pdf');
-        $this->assertStringStartsWith('%PDF', $invoice->getContent());
+        $body = $invoice->getContent();
+        $this->assertStringStartsWith('%PDF', $body);
+        $this->assertGreaterThan(2000, strlen($body), 'Invoice PDF should be non-trivial size');
+
+        $download = $this->withToken($token)
+            ->get('/api/admin/product-orders/'.$fulfillment->id.'/download');
+        $download->assertOk();
+        $download->assertHeader('content-type', 'application/pdf');
+        $this->assertStringContainsString('attachment', strtolower((string) $download->headers->get('Content-Disposition')));
+        $this->assertStringStartsWith('%PDF', $download->getContent());
+
+        $this->withToken($token)
+            ->get('/api/admin/product-orders/order_'.$order->id.'/invoice')
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
 
         $this->withToken($token)
             ->postJson('/api/admin/product-orders/'.$fulfillment->id.'/status', [
