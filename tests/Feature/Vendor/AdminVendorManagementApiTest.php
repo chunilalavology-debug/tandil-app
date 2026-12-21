@@ -8,9 +8,11 @@ use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductImage;
+use App\Models\ProductVariant;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorOrderMapping;
+use App\Models\VendorInventory;
 use App\Models\VendorProduct;
 use App\Models\VendorProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -264,6 +266,72 @@ class AdminVendorManagementApiTest extends TestCase
         $this->assertStringContainsString('vendors/logos/detail-logo.jpg', (string) ($vendorPayload['logo_url'] ?? ''));
         $this->assertArrayNotHasKey('profile_picture_url', $vendorPayload);
         $this->assertArrayNotHasKey('profile_url', $vendorPayload);
+    }
+
+    public function test_admin_mobile_vendor_detail_returns_stock_when_inventory_zero_but_product_stock_set(): void
+    {
+        ['adminToken' => $token, 'vendor' => $vendor] = $this->seedVendorWithMetrics();
+        $vendorProduct = VendorProduct::where('vendor_id', $vendor->id)->firstOrFail();
+        $product = $vendorProduct->product;
+        $product->update(['stock' => 18]);
+
+        VendorInventory::create([
+            'vendor_product_id' => $vendorProduct->id,
+            'quantity' => 0,
+            'low_stock_threshold' => 5,
+        ]);
+
+        $this->withToken($token)
+            ->getJson("/api/admin/vendors/{$vendor->id}/management")
+            ->assertOk()
+            ->assertJsonPath('data.products.items.0.stock', 18);
+    }
+
+    public function test_admin_mobile_vendor_detail_returns_legacy_product_image_column_url(): void
+    {
+        ['adminToken' => $token, 'vendor' => $vendor] = $this->seedVendorWithMetrics();
+        $vendorProduct = VendorProduct::where('vendor_id', $vendor->id)->firstOrFail();
+        $product = $vendorProduct->product;
+        $product->update(['image' => 'media/products/legacy-list.jpg']);
+
+        $this->withToken($token)
+            ->getJson("/api/admin/vendors/{$vendor->id}/management")
+            ->assertOk()
+            ->assertJsonPath(
+                'data.products.items.0.image_url',
+                fn ($url) => is_string($url)
+                    && str_contains($url, 'products/legacy-list.jpg')
+                    && ! str_contains($url, '?w=')
+            );
+    }
+
+    public function test_admin_mobile_vendor_detail_returns_stock_from_variants_or_product_stock(): void
+    {
+        ['adminToken' => $token, 'vendor' => $vendor] = $this->seedVendorWithMetrics();
+        $vendorProduct = VendorProduct::where('vendor_id', $vendor->id)->firstOrFail();
+        $product = $vendorProduct->product;
+        $product->update([
+            'product_type' => Product::TYPE_VARIABLE,
+            'stock' => 12,
+        ]);
+
+        VendorInventory::updateOrCreate(
+            ['vendor_product_id' => $vendorProduct->id],
+            ['quantity' => 0, 'low_stock_threshold' => 5]
+        );
+
+        ProductVariant::query()->create([
+            'product_id' => $product->id,
+            'sku' => 'VAR-'.$product->id,
+            'price' => 10,
+            'stock' => 0,
+            'is_default' => true,
+        ]);
+
+        $this->withToken($token)
+            ->getJson("/api/admin/vendors/{$vendor->id}/management")
+            ->assertOk()
+            ->assertJsonPath('data.products.items.0.stock', 12);
     }
 
     public function test_admin_mobile_vendor_detail_returns_product_image_from_gallery_without_primary(): void

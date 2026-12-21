@@ -20,13 +20,13 @@ class AdminVendorProductListService
     {
         $base = VendorProduct::query()->where('vendor_id', $vendor->id);
 
+        // Align with stockQuantity(): inventory 0 + products.stock > 0 is still in stock.
         $outOfStock = (clone $base)
             ->where(function ($query) {
-                $query->whereHas('inventory', fn ($q) => $q->where('quantity', '<=', 0))
-                    ->orWhere(function ($query) {
-                        $query->whereDoesntHave('inventory')
-                            ->whereHas('product', fn ($q) => $q->where('stock', '<=', 0));
-                    });
+                $query->where(function ($q) {
+                    $q->whereHas('inventory', fn ($inv) => $inv->where('quantity', '<=', 0))
+                        ->orWhereDoesntHave('inventory');
+                })->whereHas('product', fn ($p) => $p->where('stock', '<=', 0));
             })
             ->count();
 
@@ -42,7 +42,16 @@ class AdminVendorProductListService
     public function paginate(Vendor $vendor, Request $request): LengthAwarePaginator
     {
         $query = VendorProduct::query()
-            ->with(['product.category', 'product.primaryImage', 'product.images', 'inventory', 'currentPrice', 'disabledByAdminUser'])
+            ->with([
+                'product.category',
+                'product.primaryImage',
+                'product.images',
+                'product.firstImage',
+                'product.variants',
+                'inventory',
+                'currentPrice',
+                'disabledByAdminUser',
+            ])
             ->where('vendor_id', $vendor->id);
 
         if ($request->filled('status')) {
@@ -50,13 +59,11 @@ class AdminVendorProductListService
             if ($status === 'disabled_by_admin') {
                 $query->where('disabled_by_admin', true);
             } elseif ($status === 'out_of_stock') {
-                $query->where(function ($query) {
-                    $query->whereHas('inventory', fn ($q) => $q->where('quantity', '<=', 0))
-                        ->orWhere(function ($query) {
-                            $query->whereDoesntHave('inventory')
-                                ->whereHas('product', fn ($q) => $q->where('stock', '<=', 0));
-                        });
-                });
+                // Match stockQuantity(): inventory 0 with products.stock > 0 is NOT out of stock.
+                $query->where(function ($q) {
+                    $q->whereHas('inventory', fn ($inv) => $inv->where('quantity', '<=', 0))
+                        ->orWhereDoesntHave('inventory');
+                })->whereHas('product', fn ($p) => $p->where('stock', '<=', 0));
             } else {
                 $query->where('status', $status);
             }
@@ -148,7 +155,15 @@ class AdminVendorProductListService
      */
     public function formatListItem(VendorProduct $vp, int $sales = 0): array
     {
-        $vp->loadMissing(['product.category', 'product.primaryImage', 'product.images', 'inventory', 'currentPrice']);
+        $vp->loadMissing([
+            'product.category',
+            'product.primaryImage',
+            'product.images',
+            'product.firstImage',
+            'product.variants',
+            'inventory',
+            'currentPrice',
+        ]);
         $product = $vp->product;
         $price = (float) ($vp->currentPrice?->price ?? $product?->price ?? 0);
 
@@ -171,10 +186,13 @@ class AdminVendorProductListService
             'is_live' => $vp->isAdminLive(),
             'is_low_stock' => $vp->isLowStock(),
             'is_out_of_stock' => $vp->isOutOfStock(),
-            'image_url' => $product?->image_url
-                ?? ($product?->primaryImage?->image_path
-                    ? \App\Models\ProductImage::buildThumbUrl($product->primaryImage->image_path, 384)
-                    : null),
+            'image_url' => $product
+                ? (\App\Models\ProductImage::buildFullUrl(
+                    $product->primaryImage?->image_path
+                        ?? $product->firstImage?->image_path
+                        ?? $product->image
+                ) ?? $product->listCardImageUrl())
+                : null,
             'created_at' => $vp->created_at?->toIso8601String(),
             'updated_at' => $vp->updated_at?->toIso8601String(),
         ];

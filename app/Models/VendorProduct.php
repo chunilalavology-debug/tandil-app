@@ -79,17 +79,30 @@ class VendorProduct extends Model
 
     /**
      * Canonical on-hand quantity for vendor listings.
-     * Prefer vendor_inventory; fall back to products.stock for legacy rows.
+     * Uses the highest available signal: vendor_inventory, products.stock, and (for variable) variant stocks.
+     * Legacy rows often have inventory stuck at 0 while products.stock was updated (or the reverse).
      */
     public function stockQuantity(): int
     {
-        $this->loadMissing(['inventory', 'product']);
+        $this->loadMissing(['inventory', 'product', 'product.variants']);
 
-        if ($this->inventory) {
-            return max(0, (int) $this->inventory->quantity);
+        $product = $this->product;
+        $fromProduct = max(0, (int) ($product?->stock ?? 0));
+        $fromInventory = $this->inventory
+            ? max(0, (int) $this->inventory->quantity)
+            : 0;
+        $fromVariants = 0;
+
+        if ($product && $product->isVariable()) {
+            $variants = $product->relationLoaded('variants')
+                ? $product->variants
+                : $product->variants()->get();
+            if ($variants->isNotEmpty()) {
+                $fromVariants = max(0, (int) $variants->sum(fn ($v) => (int) ($v->stock ?? 0)));
+            }
         }
 
-        return max(0, (int) ($this->product?->stock ?? 0));
+        return max($fromInventory, $fromProduct, $fromVariants);
     }
 
     public function lowStockThreshold(): int

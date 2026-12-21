@@ -148,11 +148,19 @@ class AdminVendorMobileService
      */
     public function formatProductItem(Vendor $vendor, VendorProduct $vp): array
     {
-        $vp = $vp->fresh(['product.primaryImage', 'product.images', 'inventory', 'currentPrice']);
+        $vp->loadMissing([
+            'product.primaryImage',
+            'product.images',
+            'product.firstImage',
+            'product.variants',
+            'inventory',
+            'currentPrice',
+        ]);
         $product = $vp->product;
         $price = (float) ($vp->currentPrice?->price ?? $product?->price ?? 0);
         $stock = (int) $vp->stockQuantity();
         $isEnabled = $vp->isAdminLive();
+        $imageUrl = $this->resolveProductImageUrl($product);
 
         return [
             'id' => $vp->id,
@@ -162,15 +170,14 @@ class AdminVendorMobileService
             'price' => round($price, 2),
             'price_formatted' => $this->formatAed($price),
             'stock' => $stock,
+            'stock_quantity' => $stock,
             'status' => $vp->status,
             'product_status' => $product?->status,
             'disabled_by_admin' => (bool) $vp->disabled_by_admin,
             'is_enabled' => $isEnabled,
             'is_live' => $isEnabled,
-            'image_url' => $product?->image_url
-                ?? ($product?->primaryImage?->image_path
-                    ? \App\Models\ProductImage::buildThumbUrl($product->primaryImage->image_path, 384)
-                    : null),
+            // Full /media URL (no ?w= thumb) — same shape apps already open successfully.
+            'image_url' => $imageUrl,
             'can_toggle' => true,
             'actions' => [
                 'show' => [
@@ -229,6 +236,52 @@ class AdminVendorMobileService
         $vendor->loadMissing('profile');
 
         return $vendor->profile?->logo_url ?? $vendor->logo_url;
+    }
+
+    /**
+     * Resolve a displayable product image for admin management cards.
+     * Tries primary → gallery → firstImage → legacy products.image.
+     * Returns absolute /media/… URL without ?w= (thumbs often break in mobile image views).
+     */
+    private function resolveProductImageUrl(?\App\Models\Product $product): ?string
+    {
+        if ($product === null) {
+            return null;
+        }
+
+        $product->loadMissing(['primaryImage', 'images', 'firstImage']);
+
+        $candidates = [];
+        $primary = $product->relationLoaded('primaryImage') ? $product->getRelation('primaryImage') : null;
+        if ($primary?->image_path) {
+            $candidates[] = (string) $primary->image_path;
+        }
+
+        if ($product->relationLoaded('images')) {
+            foreach (\App\Models\ProductImage::uniqueByPath($product->images) as $img) {
+                if ($img->image_path) {
+                    $candidates[] = (string) $img->image_path;
+                }
+            }
+        }
+
+        $first = $product->relationLoaded('firstImage') ? $product->getRelation('firstImage') : null;
+        if ($first?->image_path) {
+            $candidates[] = (string) $first->image_path;
+        }
+
+        if ($product->image) {
+            $candidates[] = (string) $product->image;
+        }
+
+        foreach (array_values(array_unique($candidates)) as $path) {
+            $url = \App\Models\ProductImage::buildFullUrl($path);
+            if (is_string($url) && $url !== '') {
+                return $url;
+            }
+        }
+
+        return $product->listCardImageUrl();
     }
 
     /**
