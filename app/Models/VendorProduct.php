@@ -79,8 +79,8 @@ class VendorProduct extends Model
 
     /**
      * Canonical on-hand quantity for vendor listings.
-     * Uses the highest available signal: vendor_inventory, products.stock, and (for variable) variant stocks.
-     * Legacy rows often have inventory stuck at 0 while products.stock was updated (or the reverse).
+     * Prefer positive vendor_inventory when present; if inventory is missing/0, fall back to
+     * products.stock and (for variable) variant stocks so legacy rows still show correctly.
      */
     public function stockQuantity(): int
     {
@@ -90,7 +90,7 @@ class VendorProduct extends Model
         $fromProduct = max(0, (int) ($product?->stock ?? 0));
         $fromInventory = $this->inventory
             ? max(0, (int) $this->inventory->quantity)
-            : 0;
+            : null;
         $fromVariants = 0;
 
         if ($product && $product->isVariable()) {
@@ -102,7 +102,12 @@ class VendorProduct extends Model
             }
         }
 
-        return max($fromInventory, $fromProduct, $fromVariants);
+        // Positive inventory is the intentional live quantity for this vendor listing.
+        if ($fromInventory !== null && $fromInventory > 0) {
+            return $fromInventory;
+        }
+
+        return max($fromInventory ?? 0, $fromProduct, $fromVariants);
     }
 
     public function lowStockThreshold(): int
