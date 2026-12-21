@@ -204,11 +204,16 @@ class VendorProduct extends Model
 
     /**
      * Resolve a vendor listing by vendor_product id or underlying product id.
-     * Prefer exact vendor_products.id first — OR(id, product_id) can return the wrong
-     * row when another listing's product_id equals this listing's id (common ID overlap).
+     *
+     * IMPORTANT (Masfout Gardens Nursary / large catalogs):
+     * Never use OR(id, product_id) in one query. When vendor_products.id = 670 and
+     * another row has product_id = 670, MySQL may return the wrong listing first —
+     * list shows product A's image, detail shows product B's image.
+     * Always prefer an exact vendor_products.id match, then fall back to product_id.
      */
     public static function findForVendorToggle(int $vendorId, int $idOrProductId): self
     {
+        // 1) Exact vendor listing id (management list actions.show / toggle / delete).
         $byVendorProductId = static::query()
             ->where('vendor_id', $vendorId)
             ->where('id', $idOrProductId)
@@ -218,6 +223,7 @@ class VendorProduct extends Model
             return $byVendorProductId;
         }
 
+        // 2) Fallback: catalog product id (mobile sometimes sends products.id).
         return static::query()
             ->where('vendor_id', $vendorId)
             ->where('product_id', $idOrProductId)
