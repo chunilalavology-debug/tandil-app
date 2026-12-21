@@ -383,10 +383,83 @@ class AdminVendorManagementApiTest extends TestCase
         $product->category->update(['image' => 'categories/fallback-cat.jpg']);
 
         $this->withToken($token)
-            ->getJson("/api/admin/vendors/{$vendor->id}/management")
+            ->getJson("/api/admin/vendors/{$vendor->id}/management?sort=newest")
             ->assertOk()
             ->assertJsonPath('data.products.items.0.image_url', null)
             ->assertJsonPath('data.products.items.0.image', null);
+    }
+
+    public function test_admin_mobile_vendor_detail_uses_same_image_as_product_detail_api(): void
+    {
+        config(['app.url' => 'https://app.tandil.ae']);
+        ['adminToken' => $token, 'vendor' => $vendor] = $this->seedVendorWithMetrics();
+        $vendorProduct = VendorProduct::where('vendor_id', $vendor->id)->firstOrFail();
+        $product = $vendorProduct->product;
+        $product->update(['image' => null]);
+
+        ProductImage::create([
+            'product_id' => $product->id,
+            'image_path' => 'products/real-detail-match.jpg',
+            'sort_order' => 0,
+            'is_primary' => true,
+        ]);
+
+        $detailUrl = $this->withToken($token)
+            ->getJson("/api/admin/vendors/{$vendor->id}/products/{$vendorProduct->id}")
+            ->assertOk()
+            ->json('data.vendor_product.product.image_url');
+
+        $this->assertIsString($detailUrl);
+        $this->assertStringContainsString('real-detail-match.jpg', $detailUrl);
+
+        $this->withToken($token)
+            ->getJson("/api/admin/vendors/{$vendor->id}/management")
+            ->assertOk()
+            ->assertJsonPath('data.products.items.0.image_url', $detailUrl)
+            ->assertJsonPath('data.products.items.0.main_image.image_url', $detailUrl);
+    }
+
+    public function test_admin_mobile_vendor_detail_defaults_to_products_with_images_first(): void
+    {
+        config(['app.url' => 'https://app.tandil.ae']);
+        ['adminToken' => $token, 'vendor' => $vendor] = $this->seedVendorWithMetrics();
+
+        $withImage = VendorProduct::where('vendor_id', $vendor->id)->firstOrFail();
+        ProductImage::create([
+            'product_id' => $withImage->product_id,
+            'image_path' => 'products/sorted-first.jpg',
+            'sort_order' => 0,
+            'is_primary' => true,
+        ]);
+        $withImage->product->update(['image' => 'products/sorted-first.jpg', 'name' => 'Older With Image']);
+        $withImage->update(['created_at' => now()->subDay()]);
+
+        $category = Category::where('slug', 'produce-metrics')->firstOrFail();
+        $noImageProduct = Product::create([
+            'vendor_id' => $vendor->id,
+            'category_id' => $category->id,
+            'name' => 'Newest Without Image',
+            'price' => 10,
+            'stock' => 5,
+            'status' => 'active',
+            'image' => null,
+        ]);
+        VendorProduct::create([
+            'vendor_id' => $vendor->id,
+            'product_id' => $noImageProduct->id,
+            'status' => 'active',
+            'approval_status' => 'approved',
+            'created_at' => now(),
+        ]);
+
+        $this->withToken($token)
+            ->getJson("/api/admin/vendors/{$vendor->id}/management?per_page=5")
+            ->assertOk()
+            ->assertJsonPath('data.products.items.0.product_id', $withImage->product_id)
+            ->assertJsonPath(
+                'data.products.items.0.image_url',
+                'https://app.tandil.ae/media/products/sorted-first.jpg'
+            );
     }
 
     public function test_admin_mobile_vendor_detail_returns_products_with_toggle_metadata(): void

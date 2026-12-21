@@ -107,6 +107,14 @@ class AdminVendorProductListService
                 .'(SELECT stock FROM products WHERE id = vendor_products.product_id LIMIT 1), '
                 .'0) ASC'
             ),
+            'has_image' => $query->orderByRaw(
+                '(CASE WHEN EXISTS ('
+                .'SELECT 1 FROM product_images pi WHERE pi.product_id = vendor_products.product_id'
+                .') OR EXISTS ('
+                .'SELECT 1 FROM products p WHERE p.id = vendor_products.product_id '
+                .'AND p.image IS NOT NULL AND p.image != \'\''
+                .') THEN 0 ELSE 1 END) ASC'
+            )->latest('vendor_products.created_at'),
             default => $query->latest('vendor_products.created_at'),
         };
 

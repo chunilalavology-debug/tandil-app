@@ -13,7 +13,8 @@ class AdminVendorMobileService
     public function __construct(
         private readonly AdminMarketplaceAnalyticsService $analytics,
         private readonly AdminVendorMetricsService $metrics,
-        private readonly AdminVendorProductListService $productList
+        private readonly AdminVendorProductListService $productList,
+        private readonly VendorProductService $vendorProducts
     ) {}
 
     /**
@@ -104,6 +105,11 @@ class AdminVendorMobileService
         $metrics = $this->metrics->forVendor($vendor);
         $productStats = $this->productList->stats($vendor);
 
+        // Prefer products that have real product media so page 1 is not all blank cards.
+        if (! $request->filled('sort')) {
+            $request->query->set('sort', 'has_image');
+        }
+
         $paginator = $this->productList->paginate($vendor, $request);
 
         return [
@@ -161,7 +167,15 @@ class AdminVendorMobileService
         $price = (float) ($vp->currentPrice?->price ?? $product?->price ?? 0);
         $stock = (int) $vp->stockQuantity();
         $isEnabled = $vp->isAdminLive();
-        $imageUrl = $this->resolveProductImageUrl($product);
+
+        // Same image source as GET /api/admin/vendors/{id}/products/{product_id}
+        // (vendor_product.product.image_url / main_image / image_full_url).
+        $catalogProduct = $this->vendorProducts->formatApiResponse($vp, forList: false)['product'] ?? null;
+        $imageUrl = $this->absoluteProductImageUrl($catalogProduct)
+            ?? $this->resolveProductImageUrl($product);
+        $mainImage = is_array($catalogProduct['main_image'] ?? null)
+            ? $catalogProduct['main_image']
+            : null;
 
         return [
             'id' => $vp->id,
@@ -177,16 +191,19 @@ class AdminVendorMobileService
             'disabled_by_admin' => (bool) $vp->disabled_by_admin,
             'is_enabled' => $isEnabled,
             'is_live' => $isEnabled,
-            // Full /media URL via APP_URL (no ?w=) — product media only, never category fallback.
+            // Real product media only (same URLs as product detail API).
             'image_url' => $imageUrl,
             'image' => $imageUrl,
             'product_image_url' => $imageUrl,
+            'main_image' => $mainImage,
             'product' => [
                 'id' => $product?->id,
                 'name' => $product?->name,
                 'stock' => $stock,
-                'image' => $product?->image,
+                'image' => $catalogProduct['image'] ?? $product?->image,
                 'image_url' => $imageUrl,
+                'image_full_url' => $catalogProduct['image_full_url'] ?? $imageUrl,
+                'main_image' => $mainImage,
                 'status' => $product?->status,
             ],
             'can_toggle' => true,
@@ -281,6 +298,51 @@ class AdminVendorMobileService
             $inventory->update(['quantity' => $productStock]);
             $vp->setRelation('inventory', $inventory->fresh());
         }
+    }
+
+    /**
+     * Prefer full product media URL from catalog detail payload (no category fallback, strip ?w=).
+     *
+     * @param  array<string, mixed>|null  $catalogProduct
+     */
+    private function absoluteProductImageUrl(?array $catalogProduct): ?string
+    {
+        if ($catalogProduct === null) {
+            return null;
+        }
+
+        foreach (['image_full_url', 'image_url', 'image'] as $key) {
+            $value = $catalogProduct[$key] ?? null;
+            if (! is_string($value) || trim($value) === '') {
+                continue;
+            }
+            if ($key === 'image' && preg_match('#^https?://#i', $value) !== 1) {
+                $value = \App\Models\ProductImage::buildFullUrl($value);
+            }
+            if (! is_string($value) || $value === '') {
+                continue;
+            }
+            $url = preg_replace('/([?&])w=\d+/', '', $value) ?? $value;
+            $url = rtrim($url, '?&');
+
+            if (str_contains($url, '/media/categories/')) {
+                continue;
+            }
+
+            return $url !== '' ? $url : null;
+        }
+
+        $main = $catalogProduct['main_image']['image_url'] ?? $catalogProduct['main_image']['image_path'] ?? null;
+        if (is_string($main) && $main !== '') {
+            if (preg_match('#^https?://#i', $main) !== 1) {
+                $main = \App\Models\ProductImage::buildFullUrl($main);
+            }
+            if (is_string($main) && $main !== '' && ! str_contains($main, '/media/categories/')) {
+                return preg_replace('/([?&])w=\d+/', '', $main) ?: $main;
+            }
+        }
+
+        return null;
     }
 
     /**
