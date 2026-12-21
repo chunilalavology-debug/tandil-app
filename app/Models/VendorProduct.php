@@ -204,15 +204,23 @@ class VendorProduct extends Model
 
     /**
      * Resolve a vendor listing by vendor_product id or underlying product id.
+     * Prefer exact vendor_products.id first — OR(id, product_id) can return the wrong
+     * row when another listing's product_id equals this listing's id (common ID overlap).
      */
-    public static function findForVendorToggle(int $vendorId, int $productId): self
+    public static function findForVendorToggle(int $vendorId, int $idOrProductId): self
     {
+        $byVendorProductId = static::query()
+            ->where('vendor_id', $vendorId)
+            ->where('id', $idOrProductId)
+            ->first();
+
+        if ($byVendorProductId !== null) {
+            return $byVendorProductId;
+        }
+
         return static::query()
             ->where('vendor_id', $vendorId)
-            ->where(function ($query) use ($productId) {
-                $query->where('id', $productId)
-                    ->orWhere('product_id', $productId);
-            })
+            ->where('product_id', $idOrProductId)
             ->firstOrFail();
     }
 }

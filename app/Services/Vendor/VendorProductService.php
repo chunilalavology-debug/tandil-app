@@ -185,7 +185,8 @@ class VendorProductService
     public function findForVendor(Vendor $vendor, int $vendorProductId): ?VendorProduct
     {
         // Mobile may send vendor_products.id OR catalog products.id.
-        return VendorProduct::with([
+        // Prefer exact vendor_products.id to avoid id/product_id collisions.
+        $with = [
             'product.category',
             'product.services',
             'product.images',
@@ -194,12 +195,20 @@ class VendorProductService
             'product.variants.options',
             'inventory',
             'currentPrice',
-        ])
+        ];
+
+        $byId = VendorProduct::with($with)
             ->where('vendor_id', $vendor->id)
-            ->where(function ($query) use ($vendorProductId) {
-                $query->where('id', $vendorProductId)
-                    ->orWhere('product_id', $vendorProductId);
-            })
+            ->where('id', $vendorProductId)
+            ->first();
+
+        if ($byId !== null) {
+            return $byId;
+        }
+
+        return VendorProduct::with($with)
+            ->where('vendor_id', $vendor->id)
+            ->where('product_id', $vendorProductId)
             ->first();
     }
 

@@ -588,6 +588,98 @@ class AdminVendorManagementApiTest extends TestCase
             ->assertJsonPath('data.product.vendor_product_id', $vendorProduct->id);
     }
 
+    public function test_list_and_detail_return_same_image_when_vendor_product_id_collides_with_other_product_id(): void
+    {
+        config(['app.url' => 'https://app.tandil.ae']);
+        ['adminToken' => $token, 'vendor' => $vendor] = $this->seedVendorWithMetrics();
+        $category = Category::where('slug', 'produce-metrics')->firstOrFail();
+        $now = now();
+
+        // Explicit IDs matching production collision:
+        // listed vp id=920 → product 930 (correct image)
+        // other vp id=910 → product 920 (wrong image; product_id equals listed vp id)
+        \Illuminate\Support\Facades\DB::table('products')->insert([
+            [
+                'id' => 920,
+                'vendor_id' => $vendor->id,
+                'category_id' => $category->id,
+                'name' => 'Wrong Detail Product',
+                'price' => 10,
+                'stock' => 1,
+                'status' => 'active',
+                'image' => 'products/wrong-detail.jpg',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'id' => 930,
+                'vendor_id' => $vendor->id,
+                'category_id' => $category->id,
+                'name' => 'Listed Correct Product',
+                'price' => 20,
+                'stock' => 5,
+                'status' => 'active',
+                'image' => 'products/listed-correct.jpg',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+        ]);
+        \Illuminate\Support\Facades\DB::table('product_images')->insert([
+            [
+                'product_id' => 920,
+                'image_path' => 'products/wrong-detail.jpg',
+                'sort_order' => 0,
+                'is_primary' => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'product_id' => 930,
+                'image_path' => 'products/listed-correct.jpg',
+                'sort_order' => 0,
+                'is_primary' => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+        ]);
+        \Illuminate\Support\Facades\DB::table('vendor_products')->insert([
+            [
+                'id' => 910,
+                'vendor_id' => $vendor->id,
+                'product_id' => 920,
+                'status' => 'active',
+                'approval_status' => 'approved',
+                'disabled_by_admin' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'id' => 920,
+                'vendor_id' => $vendor->id,
+                'product_id' => 930,
+                'status' => 'active',
+                'approval_status' => 'approved',
+                'disabled_by_admin' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+        ]);
+
+        $expected = 'https://app.tandil.ae/media/products/listed-correct.jpg';
+
+        $resolved = VendorProduct::findForVendorToggle($vendor->id, 920);
+        $this->assertSame(920, (int) $resolved->id);
+        $this->assertSame(930, (int) $resolved->product_id);
+
+        $this->withToken($token)
+            ->getJson("/api/admin/vendors/{$vendor->id}/products/920")
+            ->assertOk()
+            ->assertJsonPath('data.vendor_product.id', 920)
+            ->assertJsonPath('data.vendor_product.product_id', 930)
+            ->assertJsonPath('data.product.image_url', $expected)
+            ->assertJsonPath('data.vendor_product.product.image_url', $expected);
+    }
+
     public function test_admin_can_delete_vendor_product_from_mobile_api(): void
     {
         ['adminToken' => $token, 'vendor' => $vendor] = $this->seedVendorWithMetrics();
