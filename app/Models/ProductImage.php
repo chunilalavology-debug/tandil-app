@@ -35,12 +35,19 @@ class ProductImage extends Model
         if (! $imagePath || ! is_string($imagePath)) {
             return null;
         }
-        $path = $imagePath;
+        $path = ltrim(str_replace('\\', '/', $imagePath), '/');
         if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
             return $path;
         }
+        if (str_starts_with($path, 'media/')) {
+            if (function_exists('request') && request() && request()->getHttpHost()) {
+                return rtrim(request()->getSchemeAndHttpHost(), '/').'/'.$path;
+            }
+
+            return asset($path);
+        }
         if (strpos($path, 'products/') !== 0) {
-            $path = 'products/' . $path;
+            $path = 'products/'.$path;
         }
         $path = ltrim(str_replace('\\', '/', $path), '/');
         $path = 'media/' . $path;

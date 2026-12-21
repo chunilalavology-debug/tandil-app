@@ -234,8 +234,51 @@ class Product extends Model
     }
 
     /**
-     * Get image URL without triggering lazy loads.
+     * List/card thumbnail — resilient when only gallery rows or legacy `products.image` exist.
      */
+    public function listCardImageUrl(int $width = 384): ?string
+    {
+        $this->loadMissing(['primaryImage', 'images', 'firstImage']);
+
+        if ($this->relationLoaded('primaryImage')) {
+            $primary = $this->getRelation('primaryImage');
+            if ($primary?->image_path) {
+                $url = $this->buildImageUrl($primary->image_path);
+                if ($url) {
+                    return $url;
+                }
+            }
+        }
+
+        if ($this->relationLoaded('images')) {
+            foreach (ProductImage::uniqueByPath($this->images) as $img) {
+                if (! $img->image_path) {
+                    continue;
+                }
+                $url = $this->buildImageUrl($img->image_path);
+                if ($url) {
+                    return $url;
+                }
+            }
+        }
+
+        if ($this->relationLoaded('firstImage')) {
+            $first = $this->getRelation('firstImage');
+            if ($first?->image_path) {
+                $url = $this->buildImageUrl($first->image_path);
+                if ($url) {
+                    return $url;
+                }
+            }
+        }
+
+        if ($this->image) {
+            return $this->buildImageUrl($this->image, 'products/');
+        }
+
+        return null;
+    }
+
     public function getImageUrlAttribute(): ?string
     {
         // Check already-loaded primaryImage relation first

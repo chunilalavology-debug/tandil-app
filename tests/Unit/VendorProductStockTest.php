@@ -22,6 +22,13 @@ class VendorProductStockTest extends TestCase
         $this->assertSame(12, $vendorProduct->stockQuantity());
     }
 
+    public function test_stock_quantity_uses_product_stock_when_inventory_row_is_zero_but_product_has_stock(): void
+    {
+        $vendorProduct = $this->makeVendorProduct(productStock: 25, inventoryQuantity: 0);
+
+        $this->assertSame(25, $vendorProduct->stockQuantity());
+    }
+
     public function test_stock_quantity_falls_back_to_product_stock_without_inventory_row(): void
     {
         $vendorProduct = $this->makeVendorProduct(productStock: 25, inventoryQuantity: null);
