@@ -289,6 +289,7 @@ class AdminVendorManagementApiTest extends TestCase
 
     public function test_admin_mobile_vendor_detail_returns_legacy_product_image_column_url(): void
     {
+        config(['app.url' => 'https://app.tandil.ae']);
         ['adminToken' => $token, 'vendor' => $vendor] = $this->seedVendorWithMetrics();
         $vendorProduct = VendorProduct::where('vendor_id', $vendor->id)->firstOrFail();
         $product = $vendorProduct->product;
@@ -297,12 +298,27 @@ class AdminVendorManagementApiTest extends TestCase
         $this->withToken($token)
             ->getJson("/api/admin/vendors/{$vendor->id}/management")
             ->assertOk()
-            ->assertJsonPath(
-                'data.products.items.0.image_url',
-                fn ($url) => is_string($url)
-                    && str_contains($url, 'products/legacy-list.jpg')
-                    && ! str_contains($url, '?w=')
-            );
+            ->assertJsonPath('data.products.items.0.image_url', 'https://app.tandil.ae/media/products/legacy-list.jpg')
+            ->assertJsonPath('data.products.items.0.image', 'https://app.tandil.ae/media/products/legacy-list.jpg')
+            ->assertJsonPath('data.products.items.0.product.image_url', 'https://app.tandil.ae/media/products/legacy-list.jpg');
+    }
+
+    public function test_admin_mobile_vendor_detail_heals_zero_inventory_from_product_stock(): void
+    {
+        ['adminToken' => $token, 'vendor' => $vendor] = $this->seedVendorWithMetrics();
+        $vendorProduct = VendorProduct::where('vendor_id', $vendor->id)->firstOrFail();
+        $vendorProduct->product->update(['stock' => 42]);
+        VendorInventory::updateOrCreate(
+            ['vendor_product_id' => $vendorProduct->id],
+            ['quantity' => 0, 'low_stock_threshold' => 5]
+        );
+
+        $this->withToken($token)
+            ->getJson("/api/admin/vendors/{$vendor->id}/management")
+            ->assertOk()
+            ->assertJsonPath('data.products.items.0.stock', 42);
+
+        $this->assertSame(42, (int) $vendorProduct->fresh()->inventory->quantity);
     }
 
     public function test_admin_mobile_vendor_detail_returns_stock_from_variants_or_product_stock(): void

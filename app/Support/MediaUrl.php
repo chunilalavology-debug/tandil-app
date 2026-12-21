@@ -10,27 +10,7 @@ final class MediaUrl
 {
     public static function full(?string $imagePath): ?string
     {
-        if (! $imagePath || ! is_string($imagePath)) {
-            return null;
-        }
-
-        $path = ltrim(str_replace('\\', '/', $imagePath), '/');
-        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-            return $path;
-        }
-
-        if (str_starts_with($path, 'media/')) {
-            $path = substr($path, strlen('media/'));
-        }
-
-        $mediaPath = 'media/'.$path;
-        if (function_exists('request') && request() && request()->getHttpHost()) {
-            return rtrim(request()->getSchemeAndHttpHost(), '/').'/'.$mediaPath;
-        }
-
-        $base = rtrim((string) config('app.url', ''), '/');
-
-        return $base !== '' ? ($base.'/'.$mediaPath) : asset($mediaPath);
+        return PublicMedia::absoluteUrl($imagePath);
     }
 
     public static function thumb(?string $imagePath, int $width = 384): ?string

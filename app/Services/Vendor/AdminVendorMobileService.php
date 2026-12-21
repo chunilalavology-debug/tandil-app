@@ -157,6 +157,7 @@ class AdminVendorMobileService
             'currentPrice',
         ]);
         $product = $vp->product;
+        $this->healInventoryFromProductStock($vp);
         $price = (float) ($vp->currentPrice?->price ?? $product?->price ?? 0);
         $stock = (int) $vp->stockQuantity();
         $isEnabled = $vp->isAdminLive();
@@ -176,8 +177,18 @@ class AdminVendorMobileService
             'disabled_by_admin' => (bool) $vp->disabled_by_admin,
             'is_enabled' => $isEnabled,
             'is_live' => $isEnabled,
-            // Full /media URL (no ?w= thumb) — same shape apps already open successfully.
+            // Full /media URL via APP_URL (no ?w=) — aliases for mobile field naming.
             'image_url' => $imageUrl,
+            'image' => $imageUrl,
+            'product_image_url' => $imageUrl,
+            'product' => [
+                'id' => $product?->id,
+                'name' => $product?->name,
+                'stock' => $stock,
+                'image' => $product?->image,
+                'image_url' => $imageUrl,
+                'status' => $product?->status,
+            ],
             'can_toggle' => true,
             'actions' => [
                 'show' => [
@@ -239,9 +250,43 @@ class AdminVendorMobileService
     }
 
     /**
+     * Legacy rows: vendor_inventory stuck at 0 while products.stock was updated.
+     * Heal quietly so list stock matches what admins see on the product record.
+     */
+    private function healInventoryFromProductStock(VendorProduct $vp): void
+    {
+        $product = $vp->product;
+        if ($product === null) {
+            return;
+        }
+
+        $productStock = max(0, (int) ($product->stock ?? 0));
+        if ($productStock <= 0) {
+            return;
+        }
+
+        $inventory = $vp->inventory;
+        if ($inventory === null) {
+            $inventory = \App\Models\VendorInventory::create([
+                'vendor_product_id' => $vp->id,
+                'quantity' => $productStock,
+                'low_stock_threshold' => 5,
+            ]);
+            $vp->setRelation('inventory', $inventory);
+
+            return;
+        }
+
+        if ((int) $inventory->quantity <= 0) {
+            $inventory->update(['quantity' => $productStock]);
+            $vp->setRelation('inventory', $inventory->fresh());
+        }
+    }
+
+    /**
      * Resolve a displayable product image for admin management cards.
      * Tries primary → gallery → firstImage → legacy products.image.
-     * Returns absolute /media/… URL without ?w= (thumbs often break in mobile image views).
+     * Returns absolute /media/… URL via APP_URL (no ?w=).
      */
     private function resolveProductImageUrl(?\App\Models\Product $product): ?string
     {
@@ -281,7 +326,7 @@ class AdminVendorMobileService
             }
         }
 
-        return $product->listCardImageUrl();
+        return null;
     }
 
     /**

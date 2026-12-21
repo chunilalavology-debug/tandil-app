@@ -28,33 +28,45 @@ class ProductImage extends Model
     }
 
     /**
-     * Build a full absolute image URL from path (uses request host when available so URLs work behind proxy).
+     * Build a full absolute image URL from path.
+     * Prefers config('app.url') so admin/vendor apps never get localhost media hosts.
      */
     public static function buildFullUrl(?string $imagePath): ?string
     {
         if (! $imagePath || ! is_string($imagePath)) {
             return null;
         }
-        $path = ltrim(str_replace('\\', '/', $imagePath), '/');
-        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-            return $path;
-        }
-        if (str_starts_with($path, 'media/')) {
-            if (function_exists('request') && request() && request()->getHttpHost()) {
-                return rtrim(request()->getSchemeAndHttpHost(), '/').'/'.$path;
-            }
 
-            return asset($path);
+        $relative = \App\Support\PublicMedia::relativePath($imagePath);
+        if ($relative === null) {
+            return null;
         }
-        if (strpos($path, 'products/') !== 0) {
-            $path = 'products/'.$path;
+
+        // External absolute URL (CDN / third-party).
+        if (preg_match('#^https?://#i', $relative) === 1) {
+            return $relative;
         }
-        $path = ltrim(str_replace('\\', '/', $path), '/');
-        $path = 'media/' . $path;
-        if (function_exists('request') && request() && request()->getHttpHost()) {
-            return rtrim(request()->getSchemeAndHttpHost(), '/') . '/' . $path;
+
+        if (! str_starts_with($relative, 'products/') && ! str_contains($relative, '/')) {
+            $relative = 'products/'.$relative;
+        } elseif (! str_starts_with($relative, 'products/')
+            && ! str_starts_with($relative, 'maintenance_photos/')
+            && ! str_starts_with($relative, 'banners/')
+            && ! str_starts_with($relative, 'vendors/')
+            && ! str_starts_with($relative, 'categories/')
+            && ! str_starts_with($relative, 'services/')
+            && ! str_starts_with($relative, 'cache/')
+        ) {
+            // Legacy bare product filenames already handled; leave other folders intact.
+            if (! str_contains($relative, '/')) {
+                $relative = 'products/'.$relative;
+            }
         }
-        return asset($path);
+
+        $base = \App\Support\PublicMedia::baseUrl();
+        $mediaPath = 'media/'.$relative;
+
+        return $base !== '' ? ($base.'/'.$mediaPath) : asset($mediaPath);
     }
 
     /**
