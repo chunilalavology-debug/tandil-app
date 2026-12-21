@@ -44,6 +44,7 @@ class AdminVendorProductListService
         $query = VendorProduct::query()
             ->with([
                 'product.category',
+                'product.services',
                 'product.primaryImage',
                 'product.images',
                 'product.firstImage',
@@ -157,6 +158,7 @@ class AdminVendorProductListService
     {
         $vp->loadMissing([
             'product.category',
+            'product.services',
             'product.primaryImage',
             'product.images',
             'product.firstImage',
@@ -166,6 +168,7 @@ class AdminVendorProductListService
         ]);
         $product = $vp->product;
         $price = (float) ($vp->currentPrice?->price ?? $product?->price ?? 0);
+        $stock = $vp->stockQuantity();
 
         return [
             'id' => $vp->id,
@@ -176,8 +179,8 @@ class AdminVendorProductListService
             'category' => $product?->category?->name,
             'price' => round($price, 2),
             'price_formatted' => 'AED '.number_format($price, 2),
-            'stock' => $vp->stockQuantity(),
-            'stock_quantity' => $vp->stockQuantity(),
+            'stock' => $stock,
+            'stock_quantity' => $stock,
             'sales' => $sales,
             'status' => $vp->status,
             'product_status' => $product?->status,
@@ -186,15 +189,67 @@ class AdminVendorProductListService
             'is_live' => $vp->isAdminLive(),
             'is_low_stock' => $vp->isLowStock(),
             'is_out_of_stock' => $vp->isOutOfStock(),
-            'image_url' => $product
-                ? (\App\Models\ProductImage::buildFullUrl(
-                    $product->primaryImage?->image_path
-                        ?? $product->firstImage?->image_path
-                        ?? $product->image
-                ) ?? $product->listCardImageUrl())
-                : null,
+            'image_url' => $this->resolveProductImageUrl($product),
             'created_at' => $vp->created_at?->toIso8601String(),
             'updated_at' => $vp->updated_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * Same mapping as management cards: product images, then category/service fallbacks.
+     */
+    private function resolveProductImageUrl(?Product $product): ?string
+    {
+        if ($product === null) {
+            return null;
+        }
+
+        $product->loadMissing(['primaryImage', 'images', 'firstImage', 'category', 'services']);
+
+        $candidates = [];
+        $primary = $product->relationLoaded('primaryImage') ? $product->getRelation('primaryImage') : null;
+        if ($primary?->image_path) {
+            $candidates[] = (string) $primary->image_path;
+        }
+
+        if ($product->relationLoaded('images')) {
+            foreach (\App\Models\ProductImage::uniqueByPath($product->images) as $img) {
+                if ($img->image_path) {
+                    $candidates[] = (string) $img->image_path;
+                }
+            }
+        }
+
+        $first = $product->relationLoaded('firstImage') ? $product->getRelation('firstImage') : null;
+        if ($first?->image_path) {
+            $candidates[] = (string) $first->image_path;
+        }
+
+        if ($product->image) {
+            $candidates[] = (string) $product->image;
+        }
+
+        $categoryImage = $product->category?->image;
+        if (is_string($categoryImage) && $categoryImage !== '') {
+            $candidates[] = $categoryImage;
+        }
+
+        if ($product->relationLoaded('services')) {
+            foreach ($product->services as $service) {
+                $serviceImage = $service->image ?? null;
+                if (is_string($serviceImage) && $serviceImage !== '') {
+                    $candidates[] = $serviceImage;
+                }
+            }
+        }
+
+        foreach (array_values(array_unique($candidates)) as $path) {
+            $url = \App\Models\ProductImage::buildFullUrl($path);
+            if (is_string($url) && $url !== '') {
+                return $url;
+            }
+        }
+
+        return $product->listCardImageUrl();
     }
 }

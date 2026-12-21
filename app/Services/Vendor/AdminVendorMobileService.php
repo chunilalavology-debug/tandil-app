@@ -152,6 +152,8 @@ class AdminVendorMobileService
             'product.primaryImage',
             'product.images',
             'product.firstImage',
+            'product.category',
+            'product.services',
             'product.variants',
             'inventory',
             'currentPrice',
@@ -185,7 +187,7 @@ class AdminVendorMobileService
                 'id' => $product?->id,
                 'name' => $product?->name,
                 'stock' => $stock,
-                'image' => $product?->image,
+                'image' => $imageUrl ?? $product?->image,
                 'image_url' => $imageUrl,
                 'status' => $product?->status,
             ],
@@ -285,7 +287,7 @@ class AdminVendorMobileService
 
     /**
      * Resolve a displayable product image for admin management cards.
-     * Tries primary → gallery → firstImage → legacy products.image.
+     * Tries primary → gallery → firstImage → legacy products.image → category → linked services.
      * Returns absolute /media/… URL via APP_URL (no ?w=).
      */
     private function resolveProductImageUrl(?\App\Models\Product $product): ?string
@@ -294,7 +296,7 @@ class AdminVendorMobileService
             return null;
         }
 
-        $product->loadMissing(['primaryImage', 'images', 'firstImage']);
+        $product->loadMissing(['primaryImage', 'images', 'firstImage', 'category', 'services']);
 
         $candidates = [];
         $primary = $product->relationLoaded('primaryImage') ? $product->getRelation('primaryImage') : null;
@@ -319,6 +321,22 @@ class AdminVendorMobileService
             $candidates[] = (string) $product->image;
         }
 
+        $categoryImage = $product->relationLoaded('category')
+            ? ($product->getRelation('category')?->image ?? null)
+            : ($product->category?->image ?? null);
+        if (is_string($categoryImage) && $categoryImage !== '') {
+            $candidates[] = $categoryImage;
+        }
+
+        if ($product->relationLoaded('services')) {
+            foreach ($product->services as $service) {
+                $serviceImage = $service->image ?? null;
+                if (is_string($serviceImage) && $serviceImage !== '') {
+                    $candidates[] = $serviceImage;
+                }
+            }
+        }
+
         foreach (array_values(array_unique($candidates)) as $path) {
             $url = \App\Models\ProductImage::buildFullUrl($path);
             if (is_string($url) && $url !== '') {
@@ -326,7 +344,7 @@ class AdminVendorMobileService
             }
         }
 
-        return null;
+        return $product->listCardImageUrl();
     }
 
     /**
