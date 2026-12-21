@@ -13,8 +13,7 @@ class AdminVendorMobileService
     public function __construct(
         private readonly AdminMarketplaceAnalyticsService $analytics,
         private readonly AdminVendorMetricsService $metrics,
-        private readonly AdminVendorProductListService $productList,
-        private readonly VendorProductService $vendorProducts
+        private readonly AdminVendorProductListService $productList
     ) {}
 
     /**
@@ -168,13 +167,14 @@ class AdminVendorMobileService
         $stock = (int) $vp->stockQuantity();
         $isEnabled = $vp->isAdminLive();
 
-        // Same image source as GET /api/admin/vendors/{id}/products/{product_id}
-        // (vendor_product.product.image_url / main_image / image_full_url).
-        $catalogProduct = $this->vendorProducts->formatApiResponse($vp, forList: false)['product'] ?? null;
-        $imageUrl = $this->absoluteProductImageUrl($catalogProduct)
-            ?? $this->resolveProductImageUrl($product);
-        $mainImage = is_array($catalogProduct['main_image'] ?? null)
-            ? $catalogProduct['main_image']
+        // Exact path from product create/update ($file->store('products','public')).
+        $imagePath = \App\Models\ProductImage::storedPathForProduct($product);
+        $imageUrl = \App\Models\ProductImage::buildFullUrl($imagePath);
+        $mainImage = $imagePath
+            ? [
+                'image_path' => $imagePath,
+                'image_url' => $imageUrl,
+            ]
             : null;
 
         return [
@@ -191,7 +191,8 @@ class AdminVendorMobileService
             'disabled_by_admin' => (bool) $vp->disabled_by_admin,
             'is_enabled' => $isEnabled,
             'is_live' => $isEnabled,
-            // Real product media only (same URLs as product detail API).
+            // Disk path + URL from the same fields written on save/update.
+            'image_path' => $imagePath,
             'image_url' => $imageUrl,
             'image' => $imageUrl,
             'product_image_url' => $imageUrl,
@@ -200,9 +201,10 @@ class AdminVendorMobileService
                 'id' => $product?->id,
                 'name' => $product?->name,
                 'stock' => $stock,
-                'image' => $catalogProduct['image'] ?? $product?->image,
+                'image' => $imagePath,
+                'image_path' => $imagePath,
                 'image_url' => $imageUrl,
-                'image_full_url' => $catalogProduct['image_full_url'] ?? $imageUrl,
+                'image_full_url' => $imageUrl,
                 'main_image' => $mainImage,
                 'status' => $product?->status,
             ],
@@ -298,97 +300,6 @@ class AdminVendorMobileService
             $inventory->update(['quantity' => $productStock]);
             $vp->setRelation('inventory', $inventory->fresh());
         }
-    }
-
-    /**
-     * Prefer full product media URL from catalog detail payload (no category fallback, strip ?w=).
-     *
-     * @param  array<string, mixed>|null  $catalogProduct
-     */
-    private function absoluteProductImageUrl(?array $catalogProduct): ?string
-    {
-        if ($catalogProduct === null) {
-            return null;
-        }
-
-        foreach (['image_full_url', 'image_url', 'image'] as $key) {
-            $value = $catalogProduct[$key] ?? null;
-            if (! is_string($value) || trim($value) === '') {
-                continue;
-            }
-            if ($key === 'image' && preg_match('#^https?://#i', $value) !== 1) {
-                $value = \App\Models\ProductImage::buildFullUrl($value);
-            }
-            if (! is_string($value) || $value === '') {
-                continue;
-            }
-            $url = preg_replace('/([?&])w=\d+/', '', $value) ?? $value;
-            $url = rtrim($url, '?&');
-
-            if (str_contains($url, '/media/categories/')) {
-                continue;
-            }
-
-            return $url !== '' ? $url : null;
-        }
-
-        $main = $catalogProduct['main_image']['image_url'] ?? $catalogProduct['main_image']['image_path'] ?? null;
-        if (is_string($main) && $main !== '') {
-            if (preg_match('#^https?://#i', $main) !== 1) {
-                $main = \App\Models\ProductImage::buildFullUrl($main);
-            }
-            if (is_string($main) && $main !== '' && ! str_contains($main, '/media/categories/')) {
-                return preg_replace('/([?&])w=\d+/', '', $main) ?: $main;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Resolve the product's own image only (no category/service fallback).
-     * Tries primary → gallery → firstImage → legacy products.image.
-     * Returns absolute /media/… URL via APP_URL (no ?w=), or null when none exist.
-     */
-    private function resolveProductImageUrl(?\App\Models\Product $product): ?string
-    {
-        if ($product === null) {
-            return null;
-        }
-
-        $product->loadMissing(['primaryImage', 'images', 'firstImage']);
-
-        $candidates = [];
-        $primary = $product->relationLoaded('primaryImage') ? $product->getRelation('primaryImage') : null;
-        if ($primary?->image_path) {
-            $candidates[] = (string) $primary->image_path;
-        }
-
-        if ($product->relationLoaded('images')) {
-            foreach (\App\Models\ProductImage::uniqueByPath($product->images) as $img) {
-                if ($img->image_path) {
-                    $candidates[] = (string) $img->image_path;
-                }
-            }
-        }
-
-        $first = $product->relationLoaded('firstImage') ? $product->getRelation('firstImage') : null;
-        if ($first?->image_path) {
-            $candidates[] = (string) $first->image_path;
-        }
-
-        if ($product->image) {
-            $candidates[] = (string) $product->image;
-        }
-
-        foreach (array_values(array_unique($candidates)) as $path) {
-            $url = \App\Models\ProductImage::buildFullUrl($path);
-            if (is_string($url) && $url !== '') {
-                return $url;
-            }
-        }
-
-        return null;
     }
 
     /**

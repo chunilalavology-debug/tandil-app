@@ -175,6 +175,8 @@ class AdminVendorProductListService
         $product = $vp->product;
         $price = (float) ($vp->currentPrice?->price ?? $product?->price ?? 0);
         $stock = $vp->stockQuantity();
+        $imagePath = \App\Models\ProductImage::storedPathForProduct($product);
+        $imageUrl = \App\Models\ProductImage::buildFullUrl($imagePath);
 
         return [
             'id' => $vp->id,
@@ -195,53 +197,10 @@ class AdminVendorProductListService
             'is_live' => $vp->isAdminLive(),
             'is_low_stock' => $vp->isLowStock(),
             'is_out_of_stock' => $vp->isOutOfStock(),
-            'image_url' => $this->resolveProductImageUrl($product),
+            'image_path' => $imagePath,
+            'image_url' => $imageUrl,
             'created_at' => $vp->created_at?->toIso8601String(),
             'updated_at' => $vp->updated_at?->toIso8601String(),
         ];
-    }
-
-    /**
-     * Product media only — never category/service fallback images.
-     */
-    private function resolveProductImageUrl(?Product $product): ?string
-    {
-        if ($product === null) {
-            return null;
-        }
-
-        $product->loadMissing(['primaryImage', 'images', 'firstImage']);
-
-        $candidates = [];
-        $primary = $product->relationLoaded('primaryImage') ? $product->getRelation('primaryImage') : null;
-        if ($primary?->image_path) {
-            $candidates[] = (string) $primary->image_path;
-        }
-
-        if ($product->relationLoaded('images')) {
-            foreach (\App\Models\ProductImage::uniqueByPath($product->images) as $img) {
-                if ($img->image_path) {
-                    $candidates[] = (string) $img->image_path;
-                }
-            }
-        }
-
-        $first = $product->relationLoaded('firstImage') ? $product->getRelation('firstImage') : null;
-        if ($first?->image_path) {
-            $candidates[] = (string) $first->image_path;
-        }
-
-        if ($product->image) {
-            $candidates[] = (string) $product->image;
-        }
-
-        foreach (array_values(array_unique($candidates)) as $path) {
-            $url = \App\Models\ProductImage::buildFullUrl($path);
-            if (is_string($url) && $url !== '') {
-                return $url;
-            }
-        }
-
-        return null;
     }
 }

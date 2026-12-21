@@ -87,9 +87,15 @@ class ProductController extends Controller
                 ];
             }
         }
-        // Canonical image for API response should always follow resolved main image first.
-        // This avoids stale `products.image` values when primary image was changed.
-        $rootImagePath = $mainImage['image_path'] ?? $product->image;
+        // Canonical path = same disk path written on create/update (product_images / products.image).
+        $rootImagePath = ProductImage::storedPathForProduct($product) ?? ($mainImage['image_path'] ?? $product->image);
+        if ($mainImage === null && is_string($rootImagePath) && $rootImagePath !== '') {
+            $mainImage = [
+                'id' => 0,
+                'image_path' => $rootImagePath,
+                'image_url' => $url($rootImagePath),
+            ];
+        }
 
         $imagesList = [];
         if ($mainImage !== null) {

@@ -28,6 +28,52 @@ class ProductImage extends Model
     }
 
     /**
+     * Exact relative disk path written by product create/update
+     * (`$file->store('products', 'public')` → `products/….jpg`).
+     * Same selection order as ProductCatalogWriter::syncProductPrimaryImage:
+     * is_primary first, else lowest sort_order, else products.image fallback.
+     */
+    public static function storedPathForProduct(?\App\Models\Product $product): ?string
+    {
+        if ($product === null || ! $product->id) {
+            return null;
+        }
+
+        $primary = static::query()
+            ->where('product_id', $product->id)
+            ->where('is_primary', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->first();
+
+        if ($primary?->image_path) {
+            return (string) $primary->image_path;
+        }
+
+        $first = static::query()
+            ->where('product_id', $product->id)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->first();
+
+        if ($first?->image_path) {
+            return (string) $first->image_path;
+        }
+
+        $legacy = $product->getAttributes()['image'] ?? $product->image ?? null;
+
+        return is_string($legacy) && trim($legacy) !== '' ? trim($legacy) : null;
+    }
+
+    /**
+     * Absolute /media URL for the path actually stored on create/update.
+     */
+    public static function storedUrlForProduct(?\App\Models\Product $product): ?string
+    {
+        return self::buildFullUrl(self::storedPathForProduct($product));
+    }
+
+    /**
      * Build a full absolute image URL from path.
      * Prefers config('app.url') so admin/vendor apps never get localhost media hosts.
      */
