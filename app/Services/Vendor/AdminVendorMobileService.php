@@ -152,8 +152,6 @@ class AdminVendorMobileService
             'product.primaryImage',
             'product.images',
             'product.firstImage',
-            'product.category',
-            'product.services',
             'product.variants',
             'inventory',
             'currentPrice',
@@ -179,7 +177,7 @@ class AdminVendorMobileService
             'disabled_by_admin' => (bool) $vp->disabled_by_admin,
             'is_enabled' => $isEnabled,
             'is_live' => $isEnabled,
-            // Full /media URL via APP_URL (no ?w=) — aliases for mobile field naming.
+            // Full /media URL via APP_URL (no ?w=) — product media only, never category fallback.
             'image_url' => $imageUrl,
             'image' => $imageUrl,
             'product_image_url' => $imageUrl,
@@ -187,7 +185,7 @@ class AdminVendorMobileService
                 'id' => $product?->id,
                 'name' => $product?->name,
                 'stock' => $stock,
-                'image' => $imageUrl ?? $product?->image,
+                'image' => $product?->image,
                 'image_url' => $imageUrl,
                 'status' => $product?->status,
             ],
@@ -286,9 +284,9 @@ class AdminVendorMobileService
     }
 
     /**
-     * Resolve a displayable product image for admin management cards.
-     * Tries primary → gallery → firstImage → legacy products.image → category → linked services.
-     * Returns absolute /media/… URL via APP_URL (no ?w=).
+     * Resolve the product's own image only (no category/service fallback).
+     * Tries primary → gallery → firstImage → legacy products.image.
+     * Returns absolute /media/… URL via APP_URL (no ?w=), or null when none exist.
      */
     private function resolveProductImageUrl(?\App\Models\Product $product): ?string
     {
@@ -296,7 +294,7 @@ class AdminVendorMobileService
             return null;
         }
 
-        $product->loadMissing(['primaryImage', 'images', 'firstImage', 'category', 'services']);
+        $product->loadMissing(['primaryImage', 'images', 'firstImage']);
 
         $candidates = [];
         $primary = $product->relationLoaded('primaryImage') ? $product->getRelation('primaryImage') : null;
@@ -321,22 +319,6 @@ class AdminVendorMobileService
             $candidates[] = (string) $product->image;
         }
 
-        $categoryImage = $product->relationLoaded('category')
-            ? ($product->getRelation('category')?->image ?? null)
-            : ($product->category?->image ?? null);
-        if (is_string($categoryImage) && $categoryImage !== '') {
-            $candidates[] = $categoryImage;
-        }
-
-        if ($product->relationLoaded('services')) {
-            foreach ($product->services as $service) {
-                $serviceImage = $service->image ?? null;
-                if (is_string($serviceImage) && $serviceImage !== '') {
-                    $candidates[] = $serviceImage;
-                }
-            }
-        }
-
         foreach (array_values(array_unique($candidates)) as $path) {
             $url = \App\Models\ProductImage::buildFullUrl($path);
             if (is_string($url) && $url !== '') {
@@ -344,7 +326,7 @@ class AdminVendorMobileService
             }
         }
 
-        return $product->listCardImageUrl();
+        return null;
     }
 
     /**

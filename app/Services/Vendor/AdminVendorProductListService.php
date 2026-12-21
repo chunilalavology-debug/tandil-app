@@ -44,7 +44,6 @@ class AdminVendorProductListService
         $query = VendorProduct::query()
             ->with([
                 'product.category',
-                'product.services',
                 'product.primaryImage',
                 'product.images',
                 'product.firstImage',
@@ -158,7 +157,6 @@ class AdminVendorProductListService
     {
         $vp->loadMissing([
             'product.category',
-            'product.services',
             'product.primaryImage',
             'product.images',
             'product.firstImage',
@@ -196,7 +194,7 @@ class AdminVendorProductListService
     }
 
     /**
-     * Same mapping as management cards: product images, then category/service fallbacks.
+     * Product media only — never category/service fallback images.
      */
     private function resolveProductImageUrl(?Product $product): ?string
     {
@@ -204,7 +202,7 @@ class AdminVendorProductListService
             return null;
         }
 
-        $product->loadMissing(['primaryImage', 'images', 'firstImage', 'category', 'services']);
+        $product->loadMissing(['primaryImage', 'images', 'firstImage']);
 
         $candidates = [];
         $primary = $product->relationLoaded('primaryImage') ? $product->getRelation('primaryImage') : null;
@@ -229,20 +227,6 @@ class AdminVendorProductListService
             $candidates[] = (string) $product->image;
         }
 
-        $categoryImage = $product->category?->image;
-        if (is_string($categoryImage) && $categoryImage !== '') {
-            $candidates[] = $categoryImage;
-        }
-
-        if ($product->relationLoaded('services')) {
-            foreach ($product->services as $service) {
-                $serviceImage = $service->image ?? null;
-                if (is_string($serviceImage) && $serviceImage !== '') {
-                    $candidates[] = $serviceImage;
-                }
-            }
-        }
-
         foreach (array_values(array_unique($candidates)) as $path) {
             $url = \App\Models\ProductImage::buildFullUrl($path);
             if (is_string($url) && $url !== '') {
@@ -250,6 +234,6 @@ class AdminVendorProductListService
             }
         }
 
-        return $product->listCardImageUrl();
+        return null;
     }
 }

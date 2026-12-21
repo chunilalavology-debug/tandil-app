@@ -373,7 +373,7 @@ class AdminVendorManagementApiTest extends TestCase
             );
     }
 
-    public function test_admin_mobile_vendor_detail_falls_back_to_category_image_when_product_has_none(): void
+    public function test_admin_mobile_vendor_detail_does_not_use_category_image_as_product_image(): void
     {
         config(['app.url' => 'https://app.tandil.ae']);
         ['adminToken' => $token, 'vendor' => $vendor] = $this->seedVendorWithMetrics();
@@ -385,14 +385,8 @@ class AdminVendorManagementApiTest extends TestCase
         $this->withToken($token)
             ->getJson("/api/admin/vendors/{$vendor->id}/management")
             ->assertOk()
-            ->assertJsonPath(
-                'data.products.items.0.image_url',
-                'https://app.tandil.ae/media/categories/fallback-cat.jpg'
-            )
-            ->assertJsonPath(
-                'data.products.items.0.image',
-                'https://app.tandil.ae/media/categories/fallback-cat.jpg'
-            );
+            ->assertJsonPath('data.products.items.0.image_url', null)
+            ->assertJsonPath('data.products.items.0.image', null);
     }
 
     public function test_admin_mobile_vendor_detail_returns_products_with_toggle_metadata(): void
